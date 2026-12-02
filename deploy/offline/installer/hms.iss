@@ -39,7 +39,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir={#OutputDir}
 OutputBaseFilename=HMS-Setup-{#AppVersion}
-SetupIconFile=hms.ico
+SetupIconFile=..\files\hms.ico
 UninstallDisplayIcon={app}\hms.ico
 UninstallDisplayName=Hospital Management System
 WizardStyle=modern
@@ -55,10 +55,10 @@ FinishedLabel=Hospital Management System is installed and running.
 [Files]
 ; the whole package, unpacked to a temp folder; install.ps1 copies it into place
 Source: "{#SourceDir}\*"; DestDir: "{tmp}\pkg"; Flags: recursesubdirs createallsubdirs ignoreversion
-Source: "hms.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Hospital Management"; Filename: "{app}\Hospital Management.url"; IconFilename: "{app}\hms.ico"
+; "Hospital Management" (app window) icons on the desktop and in this folder are made by install.ps1,
+; because they need the port and the browser found on this PC
 Name: "{group}\Backup now"; Filename: "{app}\Backup now.bat"; WorkingDir: "{app}"
 Name: "{group}\Restore backup"; Filename: "{app}\Restore backup.bat"; WorkingDir: "{app}"
 Name: "{group}\Start HMS server"; Filename: "{app}\Start HMS.bat"; WorkingDir: "{app}"
@@ -67,7 +67,7 @@ Name: "{group}\Read me"; Filename: "{app}\README.txt"
 Name: "{group}\Uninstall Hospital Management"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\Hospital Management.url"; Description: "Open Hospital Management now (enter the license key on first use)"; Flags: postinstall shellexec nowait skipifsilent runasoriginaluser
+Filename: "{app}\Hospital Management.lnk"; Description: "Open Hospital Management now (enter the license key on first use)"; Flags: postinstall shellexec nowait skipifsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "HMSRemoveTask"
@@ -81,6 +81,10 @@ Type: files; Name: "{app}\*.ps1"
 Type: files; Name: "{app}\*.bat"
 Type: files; Name: "{app}\*.txt"
 Type: files; Name: "{app}\*.url"
+Type: files; Name: "{app}\*.lnk"
+Type: files; Name: "{app}\hms.ico"
+Type: files; Name: "{group}\Hospital Management.lnk"
+Type: files; Name: "{group}\Hospital Management.url"
 
 [Code]
 var

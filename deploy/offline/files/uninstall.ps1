@@ -4,5 +4,8 @@ $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 & (Join-Path $Root 'stop.ps1')
 schtasks /Delete /TN 'HMS Server' /F 2>$null | Out-Null
 netsh advfirewall firewall delete rule name="HMS Server" 2>$null | Out-Null
-Remove-Item (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Hospital Management.url') -ErrorAction SilentlyContinue
+$desk = [Environment]::GetFolderPath('CommonDesktopDirectory')
+$menu = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Hospital Management'
+Remove-Item (Join-Path $desk 'Hospital Management.lnk'), (Join-Path $desk 'Hospital Management.url'),
+    (Join-Path $menu 'Hospital Management.lnk'), (Join-Path $menu 'Hospital Management.url') -ErrorAction SilentlyContinue
 Write-Host 'HMS removed from start-up.'

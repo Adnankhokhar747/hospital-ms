@@ -1,5 +1,5 @@
 @echo off
-rem Removes the start-up task, firewall rule and desktop icon. The C:\HMS folder (with your data
+rem Removes the start-up task, firewall rule and icons. The C:\HMS folder (with your data
 rem and backups) is NOT deleted - delete it yourself after copying data\ somewhere safe.
 net session >nul 2>&1
 if %errorlevel% neq 0 (

@@ -71,7 +71,7 @@ robocopy (Join-Path $Src 'php') $PhpDir /E /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy (Join-Path $Src 'nginx') (Join-Path $Target 'nginx') /E /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy (Join-Path $Src 'templates') (Join-Path $Target 'templates') /E /NFL /NDL /NJH /NJS /NP | Out-Null
 foreach ($f in Get-ChildItem $Src -File) {
-    if ($f.Extension -in '.ps1', '.bat', '.txt', '.md' -and $f.Name -ne 'Install HMS.bat') { Copy-Item $f.FullName $Target -Force }
+    if ($f.Extension -in '.ps1', '.bat', '.txt', '.md', '.ico' -and $f.Name -ne 'Install HMS.bat') { Copy-Item $f.FullName $Target -Force }
 }
 foreach ($d in 'framework\cache\data', 'framework\sessions', 'framework\views', 'logs', 'app\public', 'app\private') {
     New-Item -ItemType Directory -Force -Path (Join-Path $App "storage\$d") | Out-Null
@@ -127,18 +127,51 @@ try {
     Artisan optimize
 } finally { Pop-Location }
 
+# ---- shortcuts: open HMS in its own app window (Edge / Chrome "--app" mode: no address bar or tabs)
+function Find-Browser {
+    foreach ($exe in 'msedge.exe', 'chrome.exe') {
+        foreach ($root in 'HKLM:', 'HKCU:') {
+            $p = (Get-ItemProperty "$root\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$exe" -ErrorAction SilentlyContinue).'(default)'
+            if ($p) { $p = $p.Trim('"') }
+            if ($p -and (Test-Path $p)) { return $p }
+        }
+    }
+    foreach ($p in "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+                   "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") {
+        if (Test-Path $p) { return $p }
+    }
+    return $null
+}
+function New-HmsShortcut([string]$Path, [string]$Url) {
+    $dir = Split-Path -Parent $Path
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    Remove-Item ($Path -replace '\.lnk$', '.url') -ErrorAction SilentlyContinue   # older versions made a .url
+    $browser = Find-Browser
+    if (-not $browser) {   # no Edge / Chrome: plain web link opens the default browser
+        Set-Content -Path ($Path -replace '\.lnk$', '.url') -Value "[InternetShortcut]`r`nURL=$Url`r`nIconFile=$Target\hms.ico`r`nIconIndex=0`r`n"
+        return
+    }
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
+    $lnk.TargetPath = $browser
+    $lnk.Arguments = "--app=$Url --start-maximized"
+    $lnk.WorkingDirectory = Split-Path -Parent $browser
+    $lnk.IconLocation = "$Target\hms.ico,0"
+    $lnk.Description = 'Hospital Management System'
+    $lnk.Save()
+}
+
 # ---- start at boot, firewall, shortcut
 $url = "http://localhost$(if ($Port -ne 80) { ':' + $Port })"
-# shortcut inside the install folder too (Start menu of HMS-Setup.exe points to it)
-Set-Content -Path (Join-Path $Target 'Hospital Management.url') -Value "[InternetShortcut]`r`nURL=$url/`r`n"
+# app-window shortcut inside the install folder (used by the setup's "Open now" and as a spare)
+New-HmsShortcut (Join-Path $Target 'Hospital Management.lnk') "$url/"
 if (-not $NoService) {
     Say 'Registering the server to start with Windows...'
     $cmd = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $Target 'HMS-Server.ps1') + '"'
     schtasks /Create /TN $TaskName /TR $cmd /SC ONSTART /RU SYSTEM /RL HIGHEST /F | Out-Null
     netsh advfirewall firewall delete rule name="$TaskName" 2>$null | Out-Null
     netsh advfirewall firewall add rule name="$TaskName" dir=in action=allow protocol=TCP localport=$Port profile=any | Out-Null
-    $desk = [Environment]::GetFolderPath('CommonDesktopDirectory')
-    Set-Content -Path (Join-Path $desk 'Hospital Management.url') -Value "[InternetShortcut]`r`nURL=$url/`r`n"
+    New-HmsShortcut (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Hospital Management.lnk') "$url/"
+    New-HmsShortcut (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Hospital Management\Hospital Management.lnk') "$url/"
     schtasks /Run /TN $TaskName | Out-Null
 } else {
     Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + (Join-Path $Target 'HMS-Server.ps1') + '"')) -WindowStyle Hidden

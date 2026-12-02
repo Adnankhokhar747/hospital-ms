@@ -68,7 +68,13 @@ export default function Landing() {
   const { data: site, isLoading } = useQuery({ queryKey: ['public-site'], queryFn: async () => (await api.get<Site>('/public/site')).data, staleTime: 300_000 })
 
   const name = site?.company.company_name || 'Hospital Management System'
-  useEffect(() => { document.title = `${name} — Hospital Management Software` }, [name])
+  // website tab title only while on the website; the app keeps the plain title from index.html
+  useEffect(() => {
+    if (!site || site.offline) return
+    const before = document.title
+    document.title = `${name} — Hospital Management Software`
+    return () => { document.title = before }
+  }, [site, name])
 
   if (site?.offline) return <Navigate to="/login" replace /> // LAN install: no marketing page
   if (isLoading) return <div className="flex h-full items-center justify-center text-sm text-slate-500">Loading…</div>
