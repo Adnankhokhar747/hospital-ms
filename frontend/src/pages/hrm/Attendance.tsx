@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth'
 import { downloadCsv } from '../../lib/csv'
 import { attendanceCodes, canManageHr, monthLabel, thisMonth } from '../../lib/hrm'
 import { useHrMeta } from './Employees'
+import { printDoc } from '../../lib/print'
 
 type DayData = {
   date: string
@@ -162,7 +163,7 @@ function MonthlySheet() {
           <option value="">All departments</option>
           {meta.data?.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
-        <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /> Print</button>
+        <button className="btn-light btn" onClick={() => printDoc('page', { landscape: true })}><Printer size={15} /> Print</button>
         {data && <button className="btn-light btn" onClick={() => downloadCsv(`attendance-${month}`, ['Code', 'Name', ...days.map(String), 'Present', 'Late', 'Half', 'Absent', 'Paid leave', 'Unpaid leave'],
           data.rows.map((r) => [r.employee.emp_code, r.employee.name, ...days.map((d) => attendanceCodes[mark(r.marks, d) ?? '']?.short ?? ''), r.summary.present_days, r.summary.late_days, r.summary.half_days, r.summary.absent_days, r.summary.paid_leave_days, r.summary.unpaid_leave_days]))}>
           <Download size={15} /> CSV

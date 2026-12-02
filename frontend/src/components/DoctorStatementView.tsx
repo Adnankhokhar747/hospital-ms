@@ -9,6 +9,7 @@ import { monthStart, payoutTypeLabel, type EarningRow, type Payout, type Stateme
 import { PayoutForm } from './PayoutForm'
 import { PayoutVoucher } from './PayoutVoucher'
 import { Badge, Empty, PageHeader, Stat } from './ui'
+import { printDoc } from '../lib/print'
 
 /** Doctor account: statement (running balance) + patient-wise earnings. Used by admin and by the doctor himself. */
 export function DoctorStatementView({ doctorId, canManage }: { doctorId: number; canManage: boolean }) {
@@ -59,7 +60,7 @@ export function DoctorStatementView({ doctorId, canManage }: { doctorId: number;
         subtitle={s.doctor.type === 'external' ? 'Outside referring doctor' : s.doctor.specialization ?? 'Hospital doctor'}
         actions={
           <>
-            <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /> Print</button>
+            <button className="btn-light btn" onClick={() => printDoc('page')}><Printer size={15} /> Print</button>
             {canManage && <button className="btn-primary btn" onClick={() => setPaying(true)}><Wallet size={15} /> Pay / adjust</button>}
           </>
         }

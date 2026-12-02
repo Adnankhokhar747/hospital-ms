@@ -85,6 +85,7 @@ export type Visit = {
   doctor: Pick<Doctor, 'id' | 'name' | 'room_no'> & Partial<Doctor>
   referred_by: Pick<Doctor, 'id' | 'name'> | null
   creator?: { id: number; name: string } | null
+  payment_method?: string | null
 }
 
 export type LedgerRow = {

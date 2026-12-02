@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { PageHeader, Stat } from '../../components/ui'
 import { api, money } from '../../lib/api'
 import type { Purchase } from '../../lib/pharmacy'
+import { printDoc } from '../../lib/print'
 
 export default function PurchaseDetail() {
   const { id } = useParams()
@@ -13,7 +14,7 @@ export default function PurchaseDetail() {
   return (
     <div className="card print-area p-5">
       <PageHeader title={`Purchase ${p.purchase_no}`} subtitle={`${p.purchase_date} · entered by ${p.creator?.name ?? '—'}`}
-        actions={<button className="btn-light btn print:hidden" onClick={() => window.print()}><Printer size={15} /> Print</button>} />
+        actions={<button className="btn-light btn print:hidden" onClick={() => printDoc('page')}><Printer size={15} /> Print</button>} />
       <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
         <Stat label="Supplier" value={<Link className="text-brand-700" to={`/app/pharmacy/suppliers/${p.supplier.id}`}>{p.supplier.name}</Link>} hint={p.supplier.phone ?? undefined} />
         <Stat label="Supplier bill #" value={p.invoice_no || '—'} />

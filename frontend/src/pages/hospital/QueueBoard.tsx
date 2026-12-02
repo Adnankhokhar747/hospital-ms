@@ -26,7 +26,7 @@ export default function QueueBoard() {
   if (!user) return <Navigate to="/login" replace />
 
   return (
-    <div className="min-h-full bg-slate-900 p-6 text-white">
+    <div className="light-scope min-h-full bg-slate-900 p-6 text-white">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-3xl font-bold">{user.hospital?.name}</h1>
         <div className="text-2xl tabular-nums">{now.toLocaleTimeString('en-GB')}</div>

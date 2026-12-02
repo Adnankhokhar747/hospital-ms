@@ -4,6 +4,7 @@ import { money } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { payoutTypeLabel, type Payout } from '../lib/doctorShare'
 import { Modal } from './ui'
+import { printDoc } from '../lib/print'
 
 /** A5-style payment voucher with signature lines. */
 export function PayoutVoucher({ payout, onClose }: { payout: Payout; onClose: () => void }) {
@@ -15,7 +16,7 @@ export function PayoutVoucher({ payout, onClose }: { payout: Payout; onClose: ()
 
   return (
     <Modal open title={`Voucher ${payout.voucher_no}`} onClose={onClose}>
-      <div className="print-area rounded border border-slate-300 p-5 text-sm text-black">
+      <div className="print-area-a4 paper rounded border border-slate-300 p-5 text-sm text-black">
         <div className="text-center">
           <div className="text-lg font-bold">{h?.name}</div>
           {h?.address && <div className="text-xs">{h.address}</div>}
@@ -42,7 +43,7 @@ export function PayoutVoucher({ payout, onClose }: { payout: Payout; onClose: ()
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn-light btn" onClick={onClose}>Close</button>
-        <button className="btn-primary btn" onClick={() => window.print()} autoFocus><Printer size={16} /> Print</button>
+        <button className="btn-primary btn" onClick={() => printDoc('a4')} autoFocus><Printer size={16} /> Print</button>
       </div>
     </Modal>
   )

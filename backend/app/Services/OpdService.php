@@ -77,7 +77,7 @@ class OpdService
                     if ($doctor->daily_token_limit) {
                         $active = (clone $todayQuery)->where('status', '!=', 'cancelled')->count();
                         if ($active >= $doctor->daily_token_limit) {
-                            throw ValidationException::withMessages(['doctor_id' => "Dr. {$doctor->name} has reached today's token limit ({$doctor->daily_token_limit})."]);
+                            throw ValidationException::withMessages(['doctor_id' => "{$doctor->displayName()} has reached today's token limit ({$doctor->daily_token_limit})."]);
                         }
                     }
 
@@ -103,7 +103,7 @@ class OpdService
                         'created_by' => $userId,
                     ]);
 
-                    $this->ledger($visit, 'charge', "OPD {$feeInfo['visit_type']} - Dr. {$doctor->name} (Token #{$tokenNo})", debit: $fee, userId: $userId);
+                    $this->ledger($visit, 'charge', "OPD {$feeInfo['visit_type']} - {$doctor->displayName()} (Token #{$tokenNo})", debit: $fee, userId: $userId);
                     if ($discount > 0) {
                         $this->ledger($visit, 'discount', 'OPD discount', credit: $discount, userId: $userId);
                     }
@@ -114,7 +114,10 @@ class OpdService
 
                     AuditLog::record('visit.created', $visit, ['token' => $tokenNo, 'net' => $net, 'discount' => $discount]);
 
-                    return $visit->load('patient', 'doctor', 'referredBy');
+                    // payment method is kept on the ledger entry; echo it back so the token slip can show it
+                    $visit->setAttribute('payment_method', $paid > 0 ? ($data['payment_method'] ?? 'cash') : null);
+
+                    return $visit->load('patient', 'doctor', 'referredBy', 'creator:id,name');
                 });
             } catch (QueryException $e) {
                 // Two receptionists booked the same token at the same moment: retry with the next number.

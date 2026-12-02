@@ -6,6 +6,7 @@ import { Empty, PageHeader, Stat } from '../../components/ui'
 import { api, money, today } from '../../lib/api'
 import { downloadCsv } from '../../lib/csv'
 import type { Batch } from '../../lib/pharmacy'
+import { printDoc } from '../../lib/print'
 
 const tabs = [
   { key: 'sales', label: 'Sales & profit' },
@@ -34,7 +35,7 @@ export default function PharmacyReports() {
           <span className="text-sm text-slate-500">to</span>
           <input type="date" className="input w-auto" value={to} onChange={(e) => setTo(e.target.value)} />
         </>}
-        <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /> Print</button>
+        <button className="btn-light btn" onClick={() => printDoc('page')}><Printer size={15} /> Print</button>
       </div>
       <div className="print-area">
         {active === 'sales' && <SalesReport from={from} to={to} />}

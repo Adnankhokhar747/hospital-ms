@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { monthLabel, type Payslip } from '../lib/hrm'
 import { downloadPdf } from '../lib/pdf'
 import { Modal } from './ui'
+import { printDoc } from '../lib/print'
 
 /** Salary slip (A4 / half page). */
 export function PayslipPrint({ slip, onClose }: { slip: Payslip; onClose: () => void }) {
@@ -24,7 +25,7 @@ export function PayslipPrint({ slip, onClose }: { slip: Payslip; onClose: () => 
 
   return (
     <Modal open wide title={`Salary slip ${slip.slip_no}`} onClose={onClose}>
-      <div className="card print-area p-6 text-sm text-black">
+      <div className="card print-area-a4 paper p-6 text-sm text-black">
         <div className="mb-4 flex items-start justify-between border-b-2 border-slate-800 pb-3">
           <div>
             <div className="text-xl font-bold">{h?.name}</div>
@@ -88,7 +89,7 @@ export function PayslipPrint({ slip, onClose }: { slip: Payslip; onClose: () => 
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn-light btn" onClick={onClose}>Close</button>
         <button className="btn-light btn" onClick={() => downloadPdf(`/hrm/payslips/${slip.id}/pdf`, {}, `salary-slip-${slip.slip_no}`)}><FileDown size={16} /> PDF</button>
-        <button className="btn-primary btn" onClick={() => window.print()} autoFocus><Printer size={16} /> Print</button>
+        <button className="btn-primary btn" onClick={() => printDoc('a4')} autoFocus><Printer size={16} /> Print</button>
       </div>
     </Modal>
   )

@@ -18,12 +18,15 @@ class VisitController extends Controller
         $user = $request->user();
 
         return Visit::with(['patient:id,mr_no,name,phone,gender,age', 'doctor:id,name,room_no', 'referredBy:id,name', 'creator:id,name'])
-            ->where('visit_date', $request->input('date', today()->toDateString()))
+            // patient history = every date; otherwise one day's list (today by default)
+            ->when($request->patient_id,
+                fn ($q, $id) => $q->where('patient_id', $id)->reorder()->latest('visit_date')->latest('id')->limit(300),
+                fn ($q) => $q->where('visit_date', $request->input('date', today()->toDateString())))
             ->when($request->doctor_id, fn ($q, $id) => $q->where('doctor_id', $id))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             // a doctor login only sees his own queue
             ->when($user->role === 'doctor', fn ($q) => $q->whereIn('doctor_id', Doctor::where('user_id', $user->id)->pluck('id')))
-            ->orderBy('doctor_id')->orderBy('token_no')
+            ->when(! $request->patient_id, fn ($q) => $q->orderBy('doctor_id')->orderBy('token_no'))
             ->get();
     }
 

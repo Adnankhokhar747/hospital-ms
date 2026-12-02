@@ -3,6 +3,7 @@ import { money } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { Visit } from '../lib/types'
 import { Modal } from './ui'
+import { printDoc } from '../lib/print'
 
 /** 80mm thermal token slip. */
 export function TokenSlip({ visit, onClose }: { visit: Visit; onClose: () => void }) {
@@ -12,7 +13,7 @@ export function TokenSlip({ visit, onClose }: { visit: Visit; onClose: () => voi
 
   return (
     <Modal open title={`Token #${visit.token_no} booked`} onClose={onClose}>
-      <div className="print-area mx-auto w-[72mm] rounded border border-dashed border-slate-300 p-3 font-mono text-[12px] leading-snug text-black">
+      <div className="print-slip paper mx-auto w-[72mm] rounded border border-dashed border-slate-300 p-3 font-mono text-[12px] leading-snug text-black">
         <div className="text-center">
           <div className="text-[15px] font-bold">{h?.name}</div>
           {h?.address && <div>{h.address}</div>}
@@ -20,7 +21,9 @@ export function TokenSlip({ visit, onClose }: { visit: Visit; onClose: () => voi
         </div>
         <div className="my-2 border-t border-dashed border-black" />
         <div className="text-center">
-          <div>{visit.doctor.name}</div>
+          <div className="text-[11px] font-bold tracking-wider">OPD TOKEN</div>
+          <div className="font-bold">{visit.doctor.name}</div>
+          {visit.doctor.specialization && <div className="text-[11px]">{visit.doctor.specialization}</div>}
           {visit.doctor.room_no && <div>Room {visit.doctor.room_no}</div>}
           <div className="my-1 text-[34px] font-bold leading-none">{visit.token_no}</div>
           <div className="uppercase">{visit.visit_type === 'followup' ? 'Follow-up' : 'New visit'}</div>
@@ -28,20 +31,24 @@ export function TokenSlip({ visit, onClose }: { visit: Visit; onClose: () => voi
         <div className="my-2 border-t border-dashed border-black" />
         <Row k="MR #" v={visit.patient.mr_no} />
         <Row k="Patient" v={visit.patient.name} />
+        {(visit.patient.age || visit.patient.gender) && <Row k="Age/Sex" v={`${visit.patient.age ?? '—'} / ${visit.patient.gender ? visit.patient.gender[0].toUpperCase() : '—'}`} />}
+        {visit.patient.phone && <Row k="Phone" v={visit.patient.phone} />}
         <Row k="Date" v={new Date(visit.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })} />
+        {visit.complaint && <Row k="Complaint" v={visit.complaint} />}
         {visit.referred_by && <Row k="Ref by" v={visit.referred_by.name} />}
         <div className="my-2 border-t border-dashed border-black" />
         <Row k="Fee" v={money(visit.fee)} />
         {Number(visit.discount) > 0 && <Row k="Discount" v={`-${money(visit.discount)}`} />}
         <Row k="Net" v={money(visit.net_amount)} bold />
-        <Row k="Paid" v={money(visit.paid_amount)} />
+        <Row k={`Paid${visit.payment_method ? ` (${visit.payment_method})` : ''}`} v={money(visit.paid_amount)} />
         {due > 0 && <Row k="Balance" v={money(due)} bold />}
+        {visit.creator && <Row k="Booked by" v={visit.creator.name} />}
         <div className="my-2 border-t border-dashed border-black" />
-        <div className="text-center text-[11px]">Please wait for your turn. Get well soon.</div>
+        <div className="text-center text-[11px]">Valid for {visit.visit_date} only. Please wait for your turn. Get well soon.</div>
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn-light btn" onClick={onClose}>Close</button>
-        <button className="btn-primary btn" onClick={() => window.print()} autoFocus>
+        <button className="btn-primary btn" onClick={() => printDoc('slip')} autoFocus>
           <Printer size={16} /> Print
         </button>
       </div>

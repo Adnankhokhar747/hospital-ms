@@ -7,6 +7,7 @@ import { api, errorMessage, money, today } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { medLabel, type Batch, type Medicine, type Supplier } from '../../lib/pharmacy'
 import { SupplierPayForm } from './Suppliers'
+import { printDoc } from '../../lib/print'
 
 type Ledger = {
   supplier: Supplier; opening: number; closing: number; balance_now: number
@@ -33,7 +34,7 @@ export default function SupplierLedger() {
         actions={<div className="flex gap-2 print:hidden">
           {canEdit && <button className="btn-light btn" onClick={() => setReturning(true)}><PackageMinus size={15} /> Return goods</button>}
           {canPay && <button className="btn-primary btn" onClick={() => setPaying(true)}><Banknote size={15} /> Pay</button>}
-          <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /></button>
+          <button className="btn-light btn" onClick={() => printDoc('page')}><Printer size={15} /></button>
         </div>} />
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <input type="date" className="input w-auto" value={from} onChange={(e) => setFrom(e.target.value)} />

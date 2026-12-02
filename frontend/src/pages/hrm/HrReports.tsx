@@ -6,6 +6,7 @@ import { Empty, PageHeader, Stat } from '../../components/ui'
 import { api, money, today } from '../../lib/api'
 import { downloadCsv } from '../../lib/csv'
 import { lastMonth, monthLabel, type LeaveBalance, type Payslip } from '../../lib/hrm'
+import { printDoc } from '../../lib/print'
 
 const tabs = [
   { key: 'payments', label: 'Salary & advance payments' },
@@ -21,7 +22,7 @@ export default function HrReports() {
       <PageHeader title="HR Reports" subtitle="Attendance sheet is under Attendance; payroll register under Payroll" />
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
         {tabs.map((t) => <button key={t.key} onClick={() => setActive(t.key)} className={active === t.key ? 'btn-primary btn' : 'btn-light btn'}>{t.label}</button>)}
-        <button className="btn-light btn ml-auto" onClick={() => window.print()}><Printer size={15} /> Print</button>
+        <button className="btn-light btn ml-auto" onClick={() => printDoc('page')}><Printer size={15} /> Print</button>
       </div>
       <div className="print-area">
         {active === 'payments' && <Payments />}

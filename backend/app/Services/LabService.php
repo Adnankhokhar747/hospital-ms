@@ -87,7 +87,7 @@ class LabService
 
                     AuditLog::record('lab_order.created', $order, ['net' => $net, 'discount' => $discount, 'tests' => $tests->pluck('id')]);
 
-                    return $order->load('items', 'patient', 'referredBy');
+                    return $order->load('items', 'patient', 'referredBy', 'creator:id,name');
                 });
             } catch (QueryException $e) {
                 if ($attempt >= 3 || ! str_contains(strtolower($e->getMessage()), 'unique')) {

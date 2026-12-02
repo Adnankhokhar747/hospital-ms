@@ -8,6 +8,7 @@ import { api, errorMessage, money, today } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { downloadCsv } from '../../lib/csv'
 import { canManageHr, canPayHr, monthLabel, type PayrollRun, type Payslip } from '../../lib/hrm'
+import { printDoc } from '../../lib/print'
 
 export default function PayrollRunDetail() {
   const { id } = useParams()
@@ -63,7 +64,7 @@ export default function PayrollRunDetail() {
             {selected.length > 0 && <button className="btn-light btn" onClick={() => setPaying(selected)}><Banknote size={15} /> Pay selected ({selected.length})</button>}
             <button className="btn-primary btn" onClick={() => setPaying('all')}><Banknote size={15} /> Pay all unpaid</button>
           </>}
-          <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /></button>
+          <button className="btn-light btn" onClick={() => printDoc('page', { landscape: true })}><Printer size={15} /></button>
           <button className="btn-light btn" onClick={() => downloadCsv(`payroll-${run.month}`, ['Slip', 'Code', 'Name', 'Department', 'Designation', 'Payable days', 'Basic', 'Allowances', 'Bonus', 'Gross', 'Attendance cut', 'Late cut', 'Fixed deductions', 'Advance', 'Other', 'Total deductions', 'Net', 'Bank', 'Account', 'Status', 'Paid on', 'Method', 'Reference'],
             slips.map((s) => [s.slip_no, s.employee?.emp_code, s.employee?.name, s.employee?.department?.name, s.employee?.designation, s.payable_days, s.basic, s.total_allowances, s.bonus, s.gross, s.attendance_deduction, s.late_deduction,
               (s.fixed_deductions ?? []).reduce((a, d) => a + d.amount, 0), s.advance_deduction, s.other_deduction, s.total_deductions, s.net, s.employee?.bank_name, s.employee?.account_no, s.status, s.paid_date, s.payment_method, s.reference_no]))}>

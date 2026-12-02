@@ -46,4 +46,10 @@ class Doctor extends Model
 
         return round(min(max($share, 0), max($amount, 0)), 2);
     }
+
+    /** "Dr. Name" without doubling the title when the name already has it. */
+    public function displayName(): string
+    {
+        return preg_match('/^dr\.?\s/i', $this->name) ? $this->name : "Dr. {$this->name}";
+    }
 }

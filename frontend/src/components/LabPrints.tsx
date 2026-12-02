@@ -3,6 +3,7 @@ import { money } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { LabOrder } from '../lib/lab'
 import { Modal } from './ui'
+import { printDoc } from '../lib/print'
 
 /** 80mm thermal receipt for a lab booking. */
 export function LabReceipt({ order, onClose }: { order: LabOrder; onClose: () => void }) {
@@ -13,7 +14,7 @@ export function LabReceipt({ order, onClose }: { order: LabOrder; onClose: () =>
 
   return (
     <Modal open title={`Lab order ${order.order_no}`} onClose={onClose}>
-      <div className="print-area mx-auto w-[72mm] rounded border border-dashed border-slate-300 p-3 font-mono text-[12px] leading-snug text-black">
+      <div className="print-slip paper mx-auto w-[72mm] rounded border border-dashed border-slate-300 p-3 font-mono text-[12px] leading-snug text-black">
         <div className="text-center">
           <div className="text-[15px] font-bold">{h?.name}</div>
           {h?.address && <div>{h.address}</div>}
@@ -24,6 +25,8 @@ export function LabReceipt({ order, onClose }: { order: LabOrder; onClose: () =>
         <Row k="Order #" v={order.order_no} />
         <Row k="MR #" v={order.patient.mr_no} />
         <Row k="Patient" v={order.patient.name} />
+        {(order.patient.age || order.patient.gender) && <Row k="Age/Sex" v={`${order.patient.age ?? '—'} / ${order.patient.gender ? order.patient.gender[0].toUpperCase() : '—'}`} />}
+        {order.patient.phone && <Row k="Phone" v={order.patient.phone} />}
         <Row k="Date" v={new Date(order.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })} />
         {order.referred_by && <Row k="Ref by" v={order.referred_by.name} />}
         {line}
@@ -34,6 +37,7 @@ export function LabReceipt({ order, onClose }: { order: LabOrder; onClose: () =>
         <Row k="Net" v={money(order.net_amount)} bold />
         <Row k="Paid" v={money(order.paid_amount)} />
         {due > 0 && <Row k="Balance" v={money(due)} bold />}
+        {order.creator && <Row k="Booked by" v={order.creator.name} />}
         {line}
         <div className="text-center text-[11px]">Collect your report with this receipt.</div>
       </div>
@@ -52,7 +56,7 @@ export function LabReport({ order, onClose }: { order: LabOrder; onClose: () => 
 
   return (
     <Modal open title={`Report ${order.order_no}`} onClose={onClose} wide>
-      <div className="print-area-a4 text-[13px] text-black">
+      <div className="print-area-a4 paper rounded p-4 text-[13px] text-black">
         <div className="border-b-2 border-black pb-2 text-center">
           <div className="text-xl font-bold">{h?.name}</div>
           <div className="text-xs">{[h?.address, h?.phone && `Ph: ${h.phone}`].filter(Boolean).join(' · ')}</div>
@@ -121,11 +125,7 @@ function PrintButtons({ onClose, a4 }: { onClose: () => void; a4?: boolean }) {
       <button
         className="btn-primary btn"
         autoFocus
-        onClick={() => {
-          if (a4) document.body.classList.add('print-a4')
-          window.print()
-          document.body.classList.remove('print-a4')
-        }}
+        onClick={() => printDoc(a4 ? 'a4' : 'slip')}
       >
         <Printer size={16} /> Print
       </button>

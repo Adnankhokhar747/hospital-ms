@@ -5,6 +5,7 @@ import { PageHeader, Stat } from '../../components/ui'
 import { api, money, today } from '../../lib/api'
 import { monthLabel } from '../../lib/hrm'
 import { downloadPdf } from '../../lib/pdf'
+import { printDoc } from '../../lib/print'
 
 type PL = {
   from: string; to: string
@@ -51,7 +52,7 @@ export default function ProfitLoss() {
           <input type="date" className="input w-auto" value={to} onChange={(e) => setRange([from, e.target.value])} />
         </>}
         <div className="ml-auto flex gap-2">
-          <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /> Print</button>
+          <button className="btn-light btn" onClick={() => printDoc('page')}><Printer size={15} /> Print</button>
           <button className="btn-primary btn" onClick={() => downloadPdf('/finance/pdf/profit-loss', { from, to }, `profit-loss-${from}-${to}`)}><FileDown size={15} /> PDF</button>
         </div>
       </div>

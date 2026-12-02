@@ -6,6 +6,7 @@ import { Empty, PageHeader, Stat } from '../../components/ui'
 import { api, money, today } from '../../lib/api'
 import { downloadCsv } from '../../lib/csv'
 import { downloadPdf } from '../../lib/pdf'
+import { printDoc } from '../../lib/print'
 
 const reports = [
   { key: 'daily-cash', label: 'Daily cash / collection' },
@@ -35,7 +36,7 @@ export default function Reports() {
           <input type="date" className="input w-auto" value={from} onChange={(e) => setFrom(e.target.value)} />
           <span className="text-sm text-slate-500">to</span>
           <input type="date" className="input w-auto" value={to} onChange={(e) => setTo(e.target.value)} />
-          <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /> Print</button>
+          <button className="btn-light btn" onClick={() => printDoc('page', { title: `${reports.find((r) => r.key === active)?.label} · ${from} to ${to}` })}><Printer size={15} /> Print</button>
         </div>
       )}
       <div className="print-area">

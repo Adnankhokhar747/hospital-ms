@@ -1,65 +1,109 @@
 import {
-  Activity, BarChart3, Building2, ClipboardList, FlaskConical, LayoutDashboard, LogOut, Menu, Pill,
-  Stethoscope, Ticket, UserCog, Users as UsersIcon, HandCoins, TestTube, ListChecks, ShoppingCart, Receipt, Truck, PackagePlus, PieChart, IdCard, CalendarCheck, CalendarOff, Wallet, Coins, Settings2, FileBarChart, ReceiptText, TrendingUp,
+  Activity, BarChart3, Building2, ChevronDown, ClipboardList, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Pill, Sun,
+  Stethoscope, Ticket, UserCog, Users as UsersIcon, HandCoins, TestTube, ListChecks, ShoppingCart, Receipt, Truck, PackagePlus, PieChart,
+  IdCard, CalendarCheck, CalendarOff, Wallet, Coins, Settings2, FileBarChart, ReceiptText, TrendingUp, X,
+  type LucideIcon,
 } from 'lucide-react'
-import { useState, type ComponentType } from 'react'
-import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { matchPath, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../lib/auth'
+import { setPrintHospital } from '../lib/print'
+import { useTheme } from '../lib/theme'
 
-type Item = { to: string; label: string; icon: ComponentType<{ size?: number }>; end?: boolean; soon?: boolean; group?: string }
+type Link = { to: string; label: string; icon: LucideIcon; end?: boolean; roles?: string[] }
+type Group = { key: string; label: string; icon: LucideIcon; links: Link[] }
+type Entry = Link | Group
+const isGroup = (e: Entry): e is Group => 'links' in e
 
-function Shell({ items, title, subtitle }: { items: Item[]; title: string; subtitle?: string }) {
+const isActive = (l: Link, path: string) => !!matchPath({ path: l.to, end: !!l.end }, path)
+
+function NavItem({ l, onClick, nested }: { l: Link; onClick: () => void; nested?: boolean }) {
+  return (
+    <NavLink
+      to={l.to}
+      end={l.end}
+      onClick={onClick}
+      className={({ isActive }) =>
+        `flex items-center gap-2.5 rounded-md py-1.5 text-sm ${nested ? 'pl-9 pr-3' : 'px-3 py-2'} ${
+          isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-600 hover:bg-slate-100'
+        }`
+      }
+    >
+      {!nested && <l.icon size={17} />}
+      <span className="truncate">{l.label}</span>
+    </NavLink>
+  )
+}
+
+function Shell({ entries, title, subtitle }: { entries: Entry[]; title: string; subtitle?: string }) {
   const { user, logout } = useAuth()
+  const { theme, toggle } = useTheme()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
 
-  const nav = (
-    <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-3">
-      {items.map((it, i) => [
-        it.group && it.group !== items[i - 1]?.group && (
-          <div key={`g-${it.group}`} className="mt-3 px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{it.group}</div>
-        ),
-        it.soon ? (
-          <span key={it.to} className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-slate-400">
-            <it.icon size={17} /> {it.label}
-            <span className="ml-auto rounded bg-slate-100 px-1.5 text-[10px] uppercase">soon</span>
-          </span>
-        ) : (
-          <NavLink
-            key={it.to}
-            to={it.to}
-            end={it.end}
-            onClick={() => setOpen(false)}
-            className={({ isActive }) =>
-              `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-600 hover:bg-slate-100'}`
-            }
-          >
-            <it.icon size={17} /> <span className="truncate">{it.label}</span>
-          </NavLink>
-        ),
-      ])}
-    </nav>
-  )
+  // accordion: only one section open at a time; the section of the current page opens itself
+  const activeGroup = entries.filter(isGroup).find((g) => g.links.some((l) => isActive(l, pathname)))?.key ?? null
+  const [expanded, setExpanded] = useState<string | null>(activeGroup)
+  useEffect(() => { if (activeGroup) setExpanded(activeGroup) }, [activeGroup])
+
+  const close = () => setOpen(false)
 
   return (
-    <div className="flex h-dvh overflow-hidden">
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="shrink-0 border-b border-slate-200 px-5 py-4">
-          <div className="flex items-center gap-2 font-semibold text-brand-700">
-            <Activity size={20} /> {title}
+    <div className="app-shell flex h-dvh overflow-hidden">
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white transition-transform md:static md:translate-x-0 print:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="flex shrink-0 items-start justify-between border-b border-slate-200 px-5 py-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 font-semibold text-brand-700">
+              <Activity size={20} /> <span className="truncate">{title}</span>
+            </div>
+            {subtitle && <div className="mt-0.5 truncate text-xs text-slate-500">{subtitle}</div>}
           </div>
-          {subtitle && <div className="mt-0.5 truncate text-xs text-slate-500">{subtitle}</div>}
+          <button className="rounded p-1 text-slate-500 hover:bg-slate-100 md:hidden" onClick={close} aria-label="Close menu"><X size={18} /></button>
         </div>
-        {nav}
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-3">
+          {entries.map((e) => {
+            if (!isGroup(e)) return <NavItem key={e.to} l={e} onClick={close} />
+            const isOpen = expanded === e.key
+            const hasActive = e.key === activeGroup
+            return (
+              <div key={e.key}>
+                <button
+                  type="button"
+                  onClick={() => setExpanded(isOpen ? null : e.key)}
+                  aria-expanded={isOpen}
+                  className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm hover:bg-slate-100 ${hasActive ? 'font-medium text-brand-700' : 'text-slate-600'}`}
+                >
+                  <e.icon size={17} />
+                  <span className="truncate">{e.label}</span>
+                  <ChevronDown size={15} className={`ml-auto shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {isOpen && (
+                  <div className="mb-1 mt-0.5 flex flex-col gap-0.5">
+                    {e.links.map((l) => <NavItem key={l.to} l={l} onClick={close} nested />)}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </nav>
       </aside>
-      {open && <div className="fixed inset-0 z-30 bg-slate-900/30 md:hidden" onClick={() => setOpen(false)} />}
+      {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden print:hidden" onClick={close} />}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5">
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 print:hidden">
           <button className="rounded p-1.5 hover:bg-slate-100 md:hidden" onClick={() => setOpen(true)} aria-label="Menu">
             <Menu size={20} />
           </button>
-          <div className="ml-auto flex min-w-0 items-center gap-3 text-sm">
+          <div className="ml-auto flex min-w-0 items-center gap-2 text-sm sm:gap-3">
+            <button
+              className="btn-light btn px-2.5"
+              onClick={toggle}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
             <div className="min-w-0 text-right">
               <div className="truncate font-medium">{user?.name}</div>
               <div className="text-xs capitalize text-slate-500">{user?.role.replace('_', ' ')}</div>
@@ -71,7 +115,7 @@ function Shell({ items, title, subtitle }: { items: Item[]; title: string; subti
                 navigate('/login')
               }}
             >
-              <LogOut size={16} /> Logout
+              <LogOut size={16} /> <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
         </header>
@@ -93,7 +137,7 @@ export function PlatformLayout() {
     <Shell
       title="HMS Platform"
       subtitle="Super Admin"
-      items={[
+      entries={[
         { to: '/platform', label: 'Dashboard', icon: LayoutDashboard, end: true },
         { to: '/platform/hospitals', label: 'Hospitals', icon: Building2 },
       ]}
@@ -101,63 +145,70 @@ export function PlatformLayout() {
   )
 }
 
+const ADMIN = 'hospital_admin'
+
 export function HospitalLayout() {
   const { user, loading, hasModule } = useAuth()
   if (loading) return null
   if (!user) return <Navigate to="/login" replace />
   if (user.is_super_admin) return <Navigate to="/platform" replace />
 
-  const isAdmin = user.role === 'hospital_admin'
-  const items: Item[] = [{ to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true }]
-  if (hasModule('opd')) {
-    items.push(
-      { to: '/app/token', label: 'New Token', icon: Ticket, group: 'OPD' },
-      { to: '/app/queue', label: "Today's Tokens", icon: ClipboardList, group: 'OPD' },
-      { to: '/app/patients', label: 'Patients', icon: UsersIcon, group: 'OPD' },
-      { to: '/app/doctors', label: 'Doctors', icon: Stethoscope, group: 'OPD' },
-    )
-  }
-  if (hasModule('doctor_share')) {
-    if (user.role === 'doctor') items.push({ to: '/app/my-earnings', label: 'My Earnings', icon: HandCoins, group: 'OPD' })
-    else if (isAdmin || user.role === 'accountant') items.push({ to: '/app/doctor-share', label: 'Doctor Payouts', icon: HandCoins, group: 'OPD' })
-  }
-  if (hasModule('laboratory')) {
-    items.push(
-      { to: '/app/lab/new', label: 'Lab Booking', icon: TestTube, group: 'Laboratory' },
-      { to: '/app/lab', label: 'Lab Worklist', icon: FlaskConical, group: 'Laboratory', end: true },
-      { to: '/app/lab/tests', label: 'Test Catalog', icon: ListChecks, group: 'Laboratory' },
-    )
-  }
-  if (hasModule('pharmacy')) {
-    const phWrite = isAdmin || user.role === 'pharmacist'
-    if (phWrite) items.push({ to: '/app/pharmacy/pos', label: 'Medicine POS', icon: ShoppingCart, group: 'Medical Store' })
-    items.push(
-      { to: '/app/pharmacy/sales', label: 'Medicine Sales', icon: Receipt, group: 'Medical Store' },
-      { to: '/app/pharmacy/medicines', label: 'Medicines & Stock', icon: Pill, group: 'Medical Store' },
-      { to: '/app/pharmacy/purchases', label: 'Purchases', icon: PackagePlus, group: 'Medical Store' },
-      { to: '/app/pharmacy/suppliers', label: 'Suppliers', icon: Truck, group: 'Medical Store' },
-      { to: '/app/pharmacy/reports', label: 'Store Reports', icon: PieChart, group: 'Medical Store' },
-    )
-  }
-  if (hasModule('hrm')) {
-    items.push(
-      { to: '/app/hrm/employees', label: 'Employees', icon: IdCard, group: 'HR & Payroll' },
-      { to: '/app/hrm/attendance', label: 'Attendance', icon: CalendarCheck, group: 'HR & Payroll' },
-      { to: '/app/hrm/leaves', label: 'Leaves', icon: CalendarOff, group: 'HR & Payroll' },
-      { to: '/app/hrm/payroll', label: 'Payroll', icon: Wallet, group: 'HR & Payroll' },
-      { to: '/app/hrm/advances', label: 'Advances', icon: Coins, group: 'HR & Payroll' },
-      { to: '/app/hrm/reports', label: 'HR Reports', icon: FileBarChart, group: 'HR & Payroll' },
-      { to: '/app/hrm/setup', label: 'HR Setup', icon: Settings2, group: 'HR & Payroll' },
-    )
-  }
-  if (hasModule('finance')) {
-    items.push(
-      { to: '/app/finance/expenses', label: 'Expenses', icon: ReceiptText, group: 'Finance & Admin' },
-      { to: '/app/finance/profit-loss', label: 'Profit & Loss', icon: TrendingUp, group: 'Finance & Admin' },
-    )
-  }
-  if (hasModule('reports')) items.push({ to: '/app/reports', label: 'Reports', icon: BarChart3, group: 'Finance & Admin' })
-  if (isAdmin) items.push({ to: '/app/users', label: 'Users & Roles', icon: UserCog, group: 'Finance & Admin' })
+  setPrintHospital(user.hospital) // header on printed reports
+  const role = user.role
+  const can = (l: Link) => !l.roles || role === ADMIN || l.roles.includes(role)
 
-  return <Shell title={user.hospital?.name ?? 'Hospital'} subtitle={`Code: ${user.hospital?.code ?? ''}`} items={items} />
+  // Menu = modules enabled for the hospital AND allowed for the role (server sends user.modules already
+  // filtered by role), then trimmed per page to what that role actually works on.
+  const groups: Group[] = []
+  if (hasModule('opd') || hasModule('doctor_share')) {
+    const links: Link[] = []
+    if (hasModule('opd')) links.push(
+      { to: '/app/token', label: 'New Token', icon: Ticket, roles: ['receptionist'] },
+      { to: '/app/queue', label: "Today's Tokens", icon: ClipboardList, roles: ['receptionist', 'doctor'] },
+      { to: '/app/patients', label: 'Patients', icon: UsersIcon, roles: ['receptionist', 'doctor', 'accountant'] },
+      { to: '/app/doctors', label: 'Doctors', icon: Stethoscope, roles: ['receptionist', 'accountant'] },
+    )
+    if (hasModule('doctor_share')) {
+      links.push({ to: '/app/my-earnings', label: 'My Earnings', icon: HandCoins, roles: ['doctor'] })
+      links.push({ to: '/app/doctor-share', label: 'Doctor Payouts', icon: HandCoins, roles: ['accountant'] })
+    }
+    groups.push({ key: 'opd', label: 'OPD', icon: Stethoscope, links: links.filter((l) => role !== ADMIN || l.to !== '/app/my-earnings') })
+  }
+  if (hasModule('laboratory')) groups.push({ key: 'lab', label: 'Laboratory', icon: FlaskConical, links: [
+    { to: '/app/lab/new', label: 'Lab Booking', icon: TestTube, roles: ['receptionist', 'lab'] },
+    { to: '/app/lab', label: 'Lab Worklist', icon: FlaskConical, end: true, roles: ['receptionist', 'lab', 'accountant'] },
+    { to: '/app/lab/tests', label: 'Test Catalog', icon: ListChecks, roles: ['lab'] },
+  ] })
+  if (hasModule('pharmacy')) groups.push({ key: 'pharmacy', label: 'Medical Store', icon: Pill, links: [
+    { to: '/app/pharmacy/pos', label: 'Medicine POS', icon: ShoppingCart, roles: ['pharmacist'] },
+    { to: '/app/pharmacy/sales', label: 'Medicine Sales', icon: Receipt, roles: ['pharmacist', 'accountant'] },
+    { to: '/app/pharmacy/medicines', label: 'Medicines & Stock', icon: Pill, roles: ['pharmacist', 'accountant'] },
+    { to: '/app/pharmacy/purchases', label: 'Purchases', icon: PackagePlus, roles: ['pharmacist', 'accountant'] },
+    { to: '/app/pharmacy/suppliers', label: 'Suppliers', icon: Truck, roles: ['pharmacist', 'accountant'] },
+    { to: '/app/pharmacy/reports', label: 'Store Reports', icon: PieChart, roles: ['pharmacist', 'accountant'] },
+  ] })
+  if (hasModule('hrm')) groups.push({ key: 'hrm', label: 'HR & Payroll', icon: IdCard, links: [
+    { to: '/app/hrm/employees', label: 'Employees', icon: IdCard, roles: ['hr'] },
+    { to: '/app/hrm/attendance', label: 'Attendance', icon: CalendarCheck, roles: ['hr'] },
+    { to: '/app/hrm/leaves', label: 'Leaves', icon: CalendarOff, roles: ['hr'] },
+    { to: '/app/hrm/payroll', label: 'Payroll', icon: Wallet, roles: ['hr', 'accountant'] },
+    { to: '/app/hrm/advances', label: 'Advances', icon: Coins, roles: ['hr', 'accountant'] },
+    { to: '/app/hrm/reports', label: 'HR Reports', icon: FileBarChart, roles: ['hr', 'accountant'] },
+    { to: '/app/hrm/setup', label: 'HR Setup', icon: Settings2, roles: ['hr'] },
+  ] })
+  if (hasModule('finance')) groups.push({ key: 'finance', label: 'Finance', icon: TrendingUp, links: [
+    { to: '/app/finance/expenses', label: 'Expenses', icon: ReceiptText, roles: ['accountant'] },
+    { to: '/app/finance/profit-loss', label: 'Profit & Loss', icon: TrendingUp, roles: ['accountant'] },
+  ] })
+
+  const entries: Entry[] = [{ to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true }]
+  for (const g of groups) {
+    const links = g.links.filter(can)
+    if (links.length === 1) entries.push(links[0]) // no point in a dropdown with one link
+    else if (links.length) entries.push({ ...g, links })
+  }
+  if (hasModule('reports')) entries.push({ to: '/app/reports', label: 'Reports', icon: BarChart3 })
+  if (role === ADMIN) entries.push({ to: '/app/users', label: 'Users & Roles', icon: UserCog })
+
+  return <Shell title={user.hospital?.name ?? 'Hospital'} subtitle={`Code: ${user.hospital?.code ?? ''}`} entries={entries} />
 }

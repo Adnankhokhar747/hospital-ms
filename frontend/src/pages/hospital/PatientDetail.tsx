@@ -8,7 +8,8 @@ import type { Sale } from '../../lib/pharmacy'
 import { PatientForm } from '../../components/PatientForm'
 import { Alert, Badge, Empty, Field, Modal, PageHeader, Stat } from '../../components/ui'
 import { api, errorMessage, money } from '../../lib/api'
-import type { LedgerRow, Patient } from '../../lib/types'
+import type { LedgerRow, Patient, Visit } from '../../lib/types'
+import { printDoc } from '../../lib/print'
 
 type Detail = Patient & { balance: number; visits_count: number; last_visit: { visit_date: string; doctor: { name: string } } | null }
 type Ledger = { opening_balance: number; total_debit: number; total_credit: number; closing_balance: number; entries: LedgerRow[] }
@@ -44,7 +45,7 @@ export default function PatientDetail() {
         actions={
           <>
             <button className="btn-light btn" onClick={() => setEditing(true)}><Pencil size={15} /> Edit</button>
-            <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /> Print ledger</button>
+            <button className="btn-light btn" onClick={() => printDoc('page', { title: 'Patient history' })}><Printer size={15} /> Print history</button>
             <button className="btn-primary btn" onClick={() => setPaying(true)}><Wallet size={15} /> Receive payment</button>
           </>
         }
@@ -56,6 +57,19 @@ export default function PatientDetail() {
         <Stat label="Gender / Age" value={<span className="capitalize">{p.gender ?? '—'} {p.age ? `/ ${p.age}` : ''}</span>} hint={p.blood_group ? `Blood ${p.blood_group}` : undefined} />
       </div>
 
+      {/* patient profile — appears only on the printed history */}
+      <div className="print-area hidden print:block">
+        <table className="w-full text-[12px]">
+          <tbody>
+            <tr><td><b>Patient:</b> {p.name}</td><td><b>MR #:</b> {p.mr_no}</td><td><b>Registered:</b> {p.created_at.slice(0, 10)}</td></tr>
+            <tr><td><b>Guardian:</b> {p.guardian_name ?? '—'}</td><td><b>Gender / Age:</b> <span className="capitalize">{p.gender ?? '—'}</span> / {p.age ?? '—'}</td><td><b>Blood group:</b> {p.blood_group ?? '—'}</td></tr>
+            <tr><td><b>Phone:</b> {p.phone ?? '—'}</td><td><b>CNIC:</b> {p.cnic ?? '—'}</td><td><b>Balance:</b> Rs {money(Math.abs(p.balance))} {p.balance > 0 ? '(due)' : p.balance < 0 ? '(advance)' : ''}</td></tr>
+            {p.address && <tr><td colSpan={3}><b>Address:</b> {p.address}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      {hasModule('opd') && <PatientVisits patientId={p.id} />}
       {hasModule('laboratory') && <PatientLabHistory patientId={p.id} />}
       {hasModule('pharmacy') && <PatientMedicineBills patientId={p.id} />}
 
@@ -113,6 +127,37 @@ export default function PatientDetail() {
   )
 }
 
+function PatientVisits({ patientId }: { patientId: number }) {
+  const { data } = useQuery({
+    queryKey: ['visits', 'patient', patientId],
+    queryFn: () => api.get<Visit[]>('/visits', { params: { patient_id: patientId } }).then((r) => r.data),
+  })
+  if (!data?.length) return null
+  return (
+    <div className="card print-area mt-6 overflow-x-auto">
+      <div className="border-b border-slate-200 p-4 font-semibold">OPD visit history ({data.length})</div>
+      <table className="table">
+        <thead><tr><th>Date</th><th>Token</th><th>Doctor</th><th>Type</th><th>Complaint</th><th>Referred by</th><th className="text-right">Net fee</th><th className="text-right">Paid</th><th>Status</th></tr></thead>
+        <tbody>
+          {data.map((v) => (
+            <tr key={v.id}>
+              <td className="whitespace-nowrap">{v.visit_date}</td>
+              <td className="font-mono">#{v.token_no}</td>
+              <td>{v.doctor.name}</td>
+              <td className="text-xs">{v.visit_type === 'followup' ? 'Follow-up' : 'New'}</td>
+              <td className="text-xs">{v.complaint ?? ''}</td>
+              <td className="text-xs">{v.referred_by?.name ?? ''}</td>
+              <td className="text-right">{money(v.net_amount)}</td>
+              <td className="text-right">{money(v.paid_amount)}</td>
+              <td><Badge value={v.status} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function PatientLabHistory({ patientId }: { patientId: number }) {
   const { data } = useQuery({
     queryKey: ['lab-orders', 'patient', patientId],
@@ -120,7 +165,7 @@ function PatientLabHistory({ patientId }: { patientId: number }) {
   })
   if (!data?.length) return null
   return (
-    <div className="card mt-6 overflow-x-auto print:hidden">
+    <div className="card print-area mt-6 overflow-x-auto">
       <div className="border-b border-slate-200 p-4 font-semibold">Lab history</div>
       <table className="table">
         <thead><tr><th>Order</th><th>Date</th><th>Tests</th><th className="text-right">Net</th><th>Status</th></tr></thead>
@@ -147,7 +192,7 @@ function PatientMedicineBills({ patientId }: { patientId: number }) {
   })
   if (!data?.length) return null
   return (
-    <div className="card mt-6 overflow-x-auto print:hidden">
+    <div className="card print-area mt-6 overflow-x-auto">
       <div className="border-b border-slate-200 p-4 font-semibold">Medicine bills</div>
       <table className="table">
         <thead><tr><th>Bill</th><th>Date</th><th className="text-right">Items</th><th className="text-right">Net</th><th className="text-right">Paid</th><th className="text-right">Returned</th></tr></thead>
