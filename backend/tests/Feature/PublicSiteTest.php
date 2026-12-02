@@ -35,6 +35,7 @@ class PublicSiteTest extends TestCase
     {
         PlatformSetting::create(['key' => 'company_name', 'value' => 'MedSoft']);
         PlatformSetting::create(['key' => 'bank_details', 'value' => 'SECRET IBAN']);
+        PlatformSetting::create(['key' => 'show_prices', 'value' => '1']);
         Plan::create(['name' => 'Basic', 'price' => 5000, 'billing_months' => 1, 'modules' => ['opd'], 'is_active' => true]);
         Plan::create(['name' => 'Old', 'price' => 1, 'billing_months' => 1, 'modules' => ['opd'], 'is_active' => false]);
 
@@ -44,7 +45,7 @@ class PublicSiteTest extends TestCase
         $res->assertHeader('X-Frame-Options', 'DENY')->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertStringContainsString("frame-ancestors 'none'", $res->headers->get('Content-Security-Policy'));
 
-        PlatformSetting::create(['key' => 'show_prices', 'value' => '0']);
+        PlatformSetting::whereKey('show_prices')->update(['value' => '0']);
         $this->getJson('/api/public/site')->assertJsonPath('show_prices', false)->assertJsonCount(0, 'plans');
     }
 

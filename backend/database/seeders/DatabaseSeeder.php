@@ -42,7 +42,8 @@ class DatabaseSeeder extends Seeder
             ]);
         }
         $premium = \App\Models\Plan::where('name', 'Premium')->first();
-        foreach (['company_name' => 'HMS Cloud', 'address' => 'Office 5, Tech Park, Lahore', 'phone' => '0300-1112233',
+        foreach (['company_name' => 'HMS Cloud', 'address' => 'Taqaan Tech, E-11/1, Islamabad, Pakistan', 'phone' => '0304-2320765',
+            'whatsapp' => '0304-2320765', 'show_prices' => '0',
             'bank_details' => "Bank: Demo Bank Ltd
 Title: HMS Cloud
 IBAN: PK00DEMO0000000000000000"] as $k => $v) {

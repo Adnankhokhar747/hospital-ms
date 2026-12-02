@@ -20,8 +20,8 @@ class PublicSiteController extends Controller
         return [
             'company' => collect($s)->only(['company_name', 'phone', 'email', 'address', 'whatsapp', 'site_tagline'])->all(),
             'modules' => collect(config('hms.modules'))->map(fn ($label, $key) => compact('key', 'label'))->values(),
-            'show_prices' => ($s['show_prices'] ?? '1') === '1',
-            'plans' => ($s['show_prices'] ?? '1') === '1'
+            'show_prices' => $s['show_prices'] === '1',
+            'plans' => $s['show_prices'] === '1'
                 ? Plan::where('is_active', true)->orderBy('billing_months')->orderBy('price')->get()
                     ->map(fn ($p) => [
                         'id' => $p->id, 'name' => $p->name, 'description' => $p->description, 'price' => (float) $p->price,

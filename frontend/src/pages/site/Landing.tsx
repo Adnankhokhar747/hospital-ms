@@ -75,7 +75,7 @@ export default function Landing() {
 
   const c = site?.company ?? {}
   const wa = waLink(c.whatsapp)
-  const nav = [['#modules', 'Features'], ['#deploy', 'Online / Offline'], ...(site?.show_prices && site.plans.length ? [['#pricing', 'Pricing']] : []), ['#security', 'Security'], ['#faq', 'FAQ'], ['#contact', 'Contact']]
+  const nav = [['#modules', 'Features'], ['#deploy', 'Online / Offline'], ['#pricing', 'Packages'], ['#security', 'Security'], ['#faq', 'FAQ'], ['#contact', 'Contact']]
   const dash = user ? (user.is_super_admin ? '/platform' : '/app') : null
 
   return (
@@ -245,6 +245,24 @@ export default function Landing() {
         </Section>
       )}
 
+      {/* packages hidden: ask visitors to contact for a demo and package */}
+      {!(site?.show_prices && site.plans.length > 0) && (
+        <Section id="pricing" title="Packages" subtitle="Every hospital is different, so we make a package that fits yours.">
+          <div className="card mx-auto max-w-3xl p-6 text-center sm:p-10">
+            <p className="text-lg font-semibold text-slate-900">Contact us for a free demo and package</p>
+            <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600">
+              Tell us the size of your hospital and the modules you need. We will show you the system and share a package
+              for online (cloud) or offline (LAN) use — with setup and staff training included.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <a href="#demo" className="btn btn-primary px-5 py-2.5">Request demo &amp; package</a>
+              {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-light px-5 py-2.5"><MessageCircle size={18} /> WhatsApp {c.whatsapp}</a>}
+              {c.phone && <a href={`tel:${c.phone.replace(/[^0-9+]/g, '')}`} className="btn btn-light px-5 py-2.5"><Phone size={18} /> Call {c.phone}</a>}
+            </div>
+          </div>
+        </Section>
+      )}
+
       {/* security */}
       <Section id="security" alt title="Built with security in mind" subtitle="Patient records are sensitive. Here is how we protect them.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -286,7 +304,7 @@ export default function Landing() {
       </Section>
 
       {/* demo + contact */}
-      <Section id="contact" alt title="Request a free demo" subtitle="Tell us a little about your hospital. We will call you to set up a demo.">
+      <Section id="contact" alt title="Contact us for demo & package" subtitle="Tell us a little about your hospital. We will call you to set up a demo and share a package.">
         <div className="grid gap-6 lg:grid-cols-3">
           <div id="demo" className="scroll-mt-20 lg:col-span-2"><DemoForm modules={site?.modules ?? []} /></div>
           <div className="card space-y-4 p-6 text-sm">
