@@ -30,6 +30,7 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
 | Demo receptionist | reception@demo.test | demo12345 |
 | Demo accountant | accounts@demo.test | demo12345 |
 | Demo doctor (Dr. Ahmed) | ahmed@demo.test | demo12345 |
+| Demo lab technician | lab@demo.test | demo12345 |
 
 ## How multi-hospital works
 
@@ -54,7 +55,14 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
   and printable voucher, over-payment only as explicit advance, doctor statement with running balance,
   patient-wise earning, CSV export, doctor login "My Earnings" (own account only), doctor payouts in daily
   cash closing. Earnings are read from visits, so cancelling a token automatically reverses the share.
-- [ ] **Phase 3** – Laboratory (tests, panels, ranges, sample → result → verified report print)
+- [x] **Phase 3** – Laboratory (module `laboratory`): test catalog with parameters, units, normal ranges
+  (separate female range), text results with options, one-click import of ~26 standard tests
+  (`app/Support/LabCatalog.php`); booking with referring doctor, discount (admin/accountant), payment +
+  reference, order # `LAB-YYMM-00001`, 80mm receipt; worklist; sample collect → result entry with auto H/L
+  flags → verify (lab/admin) → A4 report print (verified tests only); verified results locked except for
+  admin amendment; due collection, cancel with refund (blocked once verified); patient ledger (module
+  laboratory); doctor lab commission (% or fixed per doctor) flows into doctor payouts; lab income report;
+  lab stats on dashboard; lab history on patient page.
 - [ ] **Phase 4** – Medical store (medicines, batches/expiry, purchases, suppliers, POS, returns)
 - [ ] **Phase 5** – HRM (employees, attendance, leaves, payroll, salary slips) – counts toward employee limit
 - [ ] **Phase 6** – Expenses, P&L dashboard, PDF reports, MySQL + deployment

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Printer, Wallet } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
+import { useAuth } from '../../lib/auth'
+import type { LabOrder } from '../../lib/lab'
 import { PatientForm } from '../../components/PatientForm'
 import { Alert, Badge, Empty, Field, Modal, PageHeader, Stat } from '../../components/ui'
 import { api, errorMessage, money } from '../../lib/api'
@@ -12,6 +14,7 @@ type Ledger = { opening_balance: number; total_debit: number; total_credit: numb
 
 export default function PatientDetail() {
   const { id } = useParams()
+  const { hasModule } = useAuth()
   const qc = useQueryClient()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -51,6 +54,8 @@ export default function PatientDetail() {
         <Stat label="Last visit" value={p.last_visit?.visit_date ?? '—'} hint={p.last_visit?.doctor.name} />
         <Stat label="Gender / Age" value={<span className="capitalize">{p.gender ?? '—'} {p.age ? `/ ${p.age}` : ''}</span>} hint={p.blood_group ? `Blood ${p.blood_group}` : undefined} />
       </div>
+
+      {hasModule('laboratory') && <PatientLabHistory patientId={p.id} />}
 
       <div className="card print-area mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-4">
@@ -103,6 +108,33 @@ export default function PatientDetail() {
       </Modal>
       {paying && <PaymentForm patientId={p.id} balance={p.balance} onClose={() => setPaying(false)} onSaved={() => { setPaying(false); refresh() }} />}
     </>
+  )
+}
+
+function PatientLabHistory({ patientId }: { patientId: number }) {
+  const { data } = useQuery({
+    queryKey: ['lab-orders', 'patient', patientId],
+    queryFn: () => api.get<LabOrder[]>('/lab/orders', { params: { patient_id: patientId } }).then((r) => r.data),
+  })
+  if (!data?.length) return null
+  return (
+    <div className="card mt-6 overflow-x-auto print:hidden">
+      <div className="border-b border-slate-200 p-4 font-semibold">Lab history</div>
+      <table className="table">
+        <thead><tr><th>Order</th><th>Date</th><th>Tests</th><th className="text-right">Net</th><th>Status</th></tr></thead>
+        <tbody>
+          {data.map((o) => (
+            <tr key={o.id}>
+              <td><Link to={`/app/lab/orders/${o.id}`} className="font-mono text-xs font-medium hover:text-brand-700">{o.order_no}</Link></td>
+              <td>{o.order_date}</td>
+              <td className="text-xs">{o.items.map((i) => i.test_name).join(', ')}</td>
+              <td className="text-right">{money(o.net_amount)}</td>
+              <td><Badge value={o.status} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Doctor;
 use App\Models\DoctorPayout;
+use App\Models\LabOrder;
 use App\Models\Visit;
 use App\Support\Tenant;
 use Illuminate\Support\Carbon;
@@ -18,7 +19,7 @@ class DoctorAccount
 {
     protected const EMPTY = [
         'opd_share' => 0.0, 'opd_count' => 0, 'referral_share' => 0.0, 'referral_count' => 0,
-        'bonus' => 0.0, 'deduction' => 0.0, 'paid' => 0.0,
+        'lab_share' => 0.0, 'lab_count' => 0, 'bonus' => 0.0, 'deduction' => 0.0, 'paid' => 0.0,
     ];
 
     /** Totals per doctor id for a date window (null = open ended). */
@@ -41,21 +42,29 @@ class DoctorAccount
             ->selectRaw('referred_by_id as id, SUM(referral_share) as amt, COUNT(*) as cnt')
             ->groupBy('referred_by_id')->get()->keyBy('id');
 
+        $lab = LabOrder::where('status', '!=', 'cancelled')->whereNotNull('referred_by_id')->where('referral_share', '>', 0)
+            ->tap(fn ($q) => $range($q, 'order_date'))
+            ->when($doctorIds, fn ($q) => $q->whereIn('referred_by_id', $doctorIds))
+            ->selectRaw('referred_by_id as id, SUM(referral_share) as amt, COUNT(*) as cnt')
+            ->groupBy('referred_by_id')->get()->keyBy('id');
+
         $pay = DoctorPayout::query()
             ->tap(fn ($q) => $range($q, 'payout_date'))
             ->when($doctorIds, fn ($q) => $q->whereIn('doctor_id', $doctorIds))
             ->selectRaw('doctor_id as id, type, SUM(amount) as amt')
             ->groupBy('doctor_id', 'type')->get()->groupBy('id');
 
-        $ids = collect($opd->keys())->merge($ref->keys())->merge($pay->keys())->merge($doctorIds ?? [])->unique();
+        $ids = collect($opd->keys())->merge($ref->keys())->merge($lab->keys())->merge($pay->keys())->merge($doctorIds ?? [])->unique();
 
-        return $ids->mapWithKeys(function ($id) use ($opd, $ref, $pay) {
+        return $ids->mapWithKeys(function ($id) use ($opd, $ref, $lab, $pay) {
             $p = ($pay[$id] ?? collect())->pluck('amt', 'type');
             $row = [
                 'opd_share' => round((float) ($opd[$id]->amt ?? 0), 2),
                 'opd_count' => (int) ($opd[$id]->cnt ?? 0),
                 'referral_share' => round((float) ($ref[$id]->amt ?? 0), 2),
                 'referral_count' => (int) ($ref[$id]->cnt ?? 0),
+                'lab_share' => round((float) ($lab[$id]->amt ?? 0), 2),
+                'lab_count' => (int) ($lab[$id]->cnt ?? 0),
                 'bonus' => round((float) ($p['bonus'] ?? 0), 2),
                 'deduction' => round((float) ($p['deduction'] ?? 0), 2),
                 'paid' => round((float) ($p['payout'] ?? 0), 2),
@@ -67,7 +76,7 @@ class DoctorAccount
 
     protected function net(array $r): float
     {
-        return round($r['opd_share'] + $r['referral_share'] + $r['bonus'] - $r['deduction'] - $r['paid'], 2);
+        return round($r['opd_share'] + $r['referral_share'] + $r['lab_share'] + $r['bonus'] - $r['deduction'] - $r['paid'], 2);
     }
 
     /** Summary for all doctors with any activity (or listed ids): opening, period movement, closing. */
@@ -123,6 +132,15 @@ class DoctorAccount
                 'description' => "Referral commission ({$r->cnt} patients)", 'credit' => round((float) $r->amt, 2), 'debit' => 0.0,
             ]));
 
+        LabOrder::where('referred_by_id', $doctor->id)->where('status', '!=', 'cancelled')->where('referral_share', '>', 0)
+            ->whereBetween('order_date', [$from, $to])
+            ->selectRaw('order_date, SUM(referral_share) as amt, COUNT(*) as cnt')
+            ->groupBy('order_date')->get()
+            ->each(fn ($r) => $rows->push([
+                'date' => Carbon::parse($r->order_date)->toDateString(), 'sort' => 2, 'type' => 'lab',
+                'description' => "Lab commission ({$r->cnt} orders)", 'credit' => round((float) $r->amt, 2), 'debit' => 0.0,
+            ]));
+
         DoctorPayout::with('creator:id,name')->where('doctor_id', $doctor->id)
             ->whereBetween('payout_date', [$from, $to])->orderBy('id')->get()
             ->each(fn (DoctorPayout $p) => $rows->push([
@@ -162,6 +180,27 @@ class DoctorAccount
 
     /** Patient-wise earning detail (what the statement lines are made of). */
     public function earnings(Doctor $doctor, string $from, string $to): Collection
+    {
+        $lab = LabOrder::with(['patient:id,mr_no,name', 'items:id,lab_order_id,test_name'])
+            ->where('referred_by_id', $doctor->id)->where('status', '!=', 'cancelled')->where('referral_share', '>', 0)
+            ->whereBetween('order_date', [$from, $to])
+            ->orderBy('order_date')->orderBy('id')
+            ->get()
+            ->map(fn (LabOrder $o) => [
+                'id' => $o->id,
+                'date' => $o->order_date->toDateString(),
+                'token_no' => $o->order_no,
+                'patient' => $o->patient,
+                'kind' => 'lab',
+                'consultant' => $o->items->pluck('test_name')->implode(', '),
+                'net_amount' => (float) $o->net_amount,
+                'earning' => (float) $o->referral_share,
+            ]);
+
+        return $this->visitEarnings($doctor, $from, $to)->concat($lab)->sortBy('date')->values();
+    }
+
+    protected function visitEarnings(Doctor $doctor, string $from, string $to): Collection
     {
         return Visit::with(['patient:id,mr_no,name', 'doctor:id,name', 'referredBy:id,name'])
             ->where('status', '!=', 'cancelled')

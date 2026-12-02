@@ -5,6 +5,8 @@ export type SummaryRow = {
   opd_count: number
   referral_share: number
   referral_count: number
+  lab_share: number
+  lab_count: number
   bonus: number
   deduction: number
   paid: number
@@ -31,7 +33,7 @@ export type Payout = {
 
 export type StatementRow = {
   date: string
-  type: 'opd_share' | 'referral' | 'payout' | 'bonus' | 'deduction'
+  type: 'opd_share' | 'referral' | 'lab' | 'payout' | 'bonus' | 'deduction'
   description: string
   credit: number
   debit: number
@@ -58,9 +60,9 @@ export type Statement = {
 export type EarningRow = {
   id: number
   date: string
-  token_no: number
+  token_no: number | string
   patient: { id: number; mr_no: string; name: string }
-  kind: 'opd' | 'referral'
+  kind: 'opd' | 'referral' | 'lab'
   consultant: string
   net_amount: number
   earning: number
@@ -72,6 +74,7 @@ export const payoutTypeLabel: Record<string, string> = {
   deduction: 'Deduction (−)',
   opd_share: 'OPD share',
   referral: 'Referral',
+  lab: 'Lab commission',
 }
 
 export const monthStart = () => {

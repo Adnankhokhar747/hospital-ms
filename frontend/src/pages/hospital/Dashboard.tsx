@@ -7,7 +7,7 @@ import type { Usage } from '../../lib/types'
 
 type Dash = {
   usage: Usage
-  today: { tokens: number; waiting: number; completed: number; cancelled: number; new_patients: number; collection: number }
+  today: { tokens: number; waiting: number; completed: number; cancelled: number; new_patients: number; collection: number; lab_orders: number; lab_pending: number }
   last_7_days: { date: string; tokens: number; collection: number }[]
 }
 
@@ -28,6 +28,12 @@ export default function HospitalDashboard() {
         <Stat label="Waiting now" value={data?.today.waiting ?? '—'} />
         <Stat label="New patients" value={data?.today.new_patients ?? '—'} />
         <Stat label="Cash collected" value={`Rs ${money(data?.today.collection)}`} />
+        {hasModule('laboratory') && (
+          <>
+            <Stat label="Lab orders today" value={data?.today.lab_orders ?? '—'} />
+            <Stat label="Lab reports pending" value={<Link to="/app/lab" className="hover:text-brand-700">{data?.today.lab_pending ?? '—'}</Link>} hint="Not yet verified (all days)" />
+          </>
+        )}
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">

@@ -14,7 +14,7 @@ class Doctor extends Model
     protected $fillable = [
         'hospital_id', 'user_id', 'name', 'specialization', 'qualification', 'phone', 'room_no', 'type',
         'consultation_fee', 'followup_fee', 'followup_days', 'opd_share_type', 'opd_share_value',
-        'referral_share_type', 'referral_share_value', 'daily_token_limit', 'is_active',
+        'referral_share_type', 'referral_share_value', 'lab_share_type', 'lab_share_value', 'daily_token_limit', 'is_active',
     ];
 
     protected function casts(): array
@@ -24,6 +24,7 @@ class Doctor extends Model
             'followup_fee' => 'decimal:2',
             'opd_share_value' => 'decimal:2',
             'referral_share_value' => 'decimal:2',
+            'lab_share_value' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }

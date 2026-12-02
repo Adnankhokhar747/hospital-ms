@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\Doctor;
 use App\Models\Hospital;
 use App\Models\User;
+use App\Services\LabService;
+use App\Support\Tenant;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -61,7 +63,19 @@ class DatabaseSeeder extends Seeder
 
         Doctor::withoutGlobalScopes()->updateOrCreate(
             ['hospital_id' => $hospital->id, 'name' => 'Dr. Bilal (Outside Clinic)'],
-            ['type' => 'external', 'specialization' => 'GP', 'referral_share_type' => 'percent', 'referral_share_value' => 10]
+            ['type' => 'external', 'specialization' => 'GP', 'referral_share_type' => 'percent', 'referral_share_value' => 10,
+                'lab_share_type' => 'percent', 'lab_share_value' => 20]
         );
+        Doctor::withoutGlobalScopes()->where('hospital_id', $hospital->id)->where('type', 'internal')
+            ->update(['lab_share_type' => 'percent', 'lab_share_value' => 10]);
+
+        User::updateOrCreate(['email' => 'lab@demo.test'], [
+            'hospital_id' => $hospital->id, 'name' => 'Lab Technician', 'password' => 'demo12345', 'role' => 'lab',
+        ]);
+
+        // Standard lab test list for the demo hospital
+        Tenant::set($hospital);
+        app(LabService::class)->importDefaults();
+        Tenant::set(null);
     }
 }

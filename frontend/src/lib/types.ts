@@ -44,6 +44,8 @@ export type Doctor = {
   opd_share_value: string
   referral_share_type: 'percent' | 'fixed'
   referral_share_value: string
+  lab_share_type: 'percent' | 'fixed'
+  lab_share_value: string
   daily_token_limit: number | null
   is_active: boolean
   user_id: number | null

@@ -17,6 +17,10 @@ import Reports from './pages/hospital/Reports'
 import DoctorShare from './pages/hospital/DoctorShare'
 import DoctorStatement from './pages/hospital/DoctorStatement'
 import MyEarnings from './pages/hospital/MyEarnings'
+import LabBooking from './pages/lab/LabBooking'
+import LabOrders from './pages/lab/LabOrders'
+import LabOrderDetail from './pages/lab/LabOrderDetail'
+import LabTests from './pages/lab/LabTests'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
@@ -56,6 +60,10 @@ const router = createBrowserRouter([
       { path: 'doctor-share', element: <DoctorShare /> },
       { path: 'doctor-share/:id', element: <DoctorStatement /> },
       { path: 'my-earnings', element: <MyEarnings /> },
+      { path: 'lab', element: <LabOrders /> },
+      { path: 'lab/new', element: <LabBooking /> },
+      { path: 'lab/orders/:id', element: <LabOrderDetail /> },
+      { path: 'lab/tests', element: <LabTests /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

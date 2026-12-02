@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Hospital;
 
 use App\Http\Controllers\Controller;
 use App\Models\DoctorPayout;
+use App\Models\LabOrder;
 use App\Models\LedgerEntry;
 use App\Models\Patient;
 use App\Models\Visit;
@@ -34,6 +35,9 @@ class ReportController extends Controller
                 'cancelled' => (clone $visits)->where('status', 'cancelled')->count(),
                 'new_patients' => Patient::whereDate('created_at', $today)->count(),
                 'collection' => $this->cashFor($today, $today)['net'],
+                'lab_orders' => LabOrder::where('order_date', $today)->where('status', '!=', 'cancelled')->count(),
+                // reports not yet verified (any day), what the lab must finish
+                'lab_pending' => LabOrder::whereIn('status', ['pending', 'collected', 'in_progress'])->count(),
             ],
             'last_7_days' => collect(range(6, 0))->map(function ($i) {
                 $d = today()->subDays($i)->toDateString();
@@ -154,6 +158,46 @@ class ReportController extends Controller
             ])->values();
 
         return ['from' => $from, 'to' => $to, 'rows' => $rows];
+    }
+
+    /** Lab: test-wise count & amount, category totals, referring doctor commission. */
+    public function labTests(Request $request)
+    {
+        [$from, $to] = $this->range($request);
+
+        $orders = LabOrder::with('items:id,lab_order_id,lab_test_id,test_name,category,price', 'referredBy:id,name')
+            ->whereBetween('order_date', [$from, $to])
+            ->where('status', '!=', 'cancelled')
+            ->get();
+
+        $items = $orders->flatMap->items;
+        $tests = $items->groupBy('test_name')->map(fn ($g, $name) => [
+            'test' => $name,
+            'category' => $g->first()->category,
+            'count' => $g->count(),
+            'amount' => round((float) $g->sum('price'), 2),
+        ])->sortByDesc('count')->values();
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'orders' => $orders->count(),
+            'tests_count' => $items->count(),
+            'gross' => round((float) $orders->sum('gross'), 2),
+            'discount' => round((float) $orders->sum('discount'), 2),
+            'net' => round((float) $orders->sum('net_amount'), 2),
+            'received' => round((float) $orders->sum('paid_amount'), 2),
+            'due' => round((float) $orders->sum('net_amount') - (float) $orders->sum('paid_amount'), 2),
+            'doctor_commission' => round((float) $orders->sum('referral_share'), 2),
+            'tests' => $tests,
+            'categories' => $tests->groupBy('category')->map(fn ($g) => ['count' => $g->sum('count'), 'amount' => round($g->sum('amount'), 2)]),
+            'by_doctor' => $orders->whereNotNull('referred_by_id')->groupBy('referred_by_id')->map(fn ($g) => [
+                'doctor' => $g->first()->referredBy?->name,
+                'orders' => $g->count(),
+                'business' => round((float) $g->sum('net_amount'), 2),
+                'commission' => round((float) $g->sum('referral_share'), 2),
+            ])->values(),
+        ];
     }
 
     /** Patients who still owe money. */

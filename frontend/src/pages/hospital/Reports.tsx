@@ -10,6 +10,7 @@ const reports = [
   { key: 'daily-cash', label: 'Daily cash / collection' },
   { key: 'doctor-opd', label: 'Doctor-wise OPD & share' },
   { key: 'referrals', label: 'Referral commission' },
+  { key: 'lab-tests', label: 'Laboratory income' },
   { key: 'dues', label: 'Patient dues (receivable)' },
 ] as const
 type Key = (typeof reports)[number]['key']
@@ -40,6 +41,7 @@ export default function Reports() {
         {active === 'daily-cash' && <DailyCash from={from} to={to} />}
         {active === 'doctor-opd' && <DoctorOpd from={from} to={to} />}
         {active === 'referrals' && <Referrals from={from} to={to} />}
+        {active === 'lab-tests' && <LabIncome from={from} to={to} />}
         {active === 'dues' && <Dues />}
       </div>
     </>
@@ -177,6 +179,65 @@ function Referrals({ from, to }: { from: string; to: string }) {
       </table>
       {data.rows.length === 0 && <Empty />}
     </div>
+  )
+}
+
+type Lab = {
+  orders: number; tests_count: number; gross: number; discount: number; net: number; received: number; due: number; doctor_commission: number
+  tests: { test: string; category: string; count: number; amount: number }[]
+  categories: Record<string, { count: number; amount: number }>
+  by_doctor: { doctor: string; orders: number; business: number; commission: number }[]
+}
+
+function LabIncome({ from, to }: { from: string; to: string }) {
+  const { data } = useQuery({ queryKey: ['r-lab', from, to], queryFn: () => api.get<Lab>('/reports/lab-tests', { params: { from, to } }).then((r) => r.data) })
+  if (!data) return null
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <Stat label="Orders / tests" value={`${data.orders} / ${data.tests_count}`} />
+        <Stat label="Net billed" value={money(data.net)} hint={`Gross ${money(data.gross)} − discount ${money(data.discount)}`} />
+        <Stat label="Received" value={money(data.received)} />
+        <Stat label="Due" value={money(data.due)} />
+        <Stat label="Doctor commission" value={money(data.doctor_commission)} hint={`Lab net after commission ${money(data.net - data.doctor_commission)}`} />
+      </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <div className="card overflow-x-auto lg:col-span-2">
+          <div className="flex items-center justify-between p-3">
+            <h3 className="text-sm font-semibold">Test-wise</h3>
+            <button className="btn-light btn print:hidden" onClick={() => downloadCsv(`lab-tests-${from}-${to}`, ['Test', 'Category', 'Count', 'Amount'], data.tests.map((t) => [t.test, t.category, t.count, t.amount]))}>
+              <Download size={15} /> CSV
+            </button>
+          </div>
+          <table className="table">
+            <thead><tr><th>Test</th><th>Category</th><th className="text-right">Count</th><th className="text-right">Amount</th></tr></thead>
+            <tbody>
+              {data.tests.map((t) => (
+                <tr key={t.test}><td>{t.test}</td><td className="text-xs">{t.category}</td><td className="text-right">{t.count}</td><td className="text-right">{money(t.amount)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          {data.tests.length === 0 && <Empty />}
+        </div>
+        <div className="space-y-4">
+          <div className="card p-4">
+            <h3 className="mb-2 text-sm font-semibold">By category</h3>
+            {Object.entries(data.categories).map(([k, v]) => (
+              <div key={k} className="flex justify-between border-b border-slate-100 py-1 text-sm last:border-0"><span>{k} <span className="text-xs text-slate-400">({v.count})</span></span><span>{money(v.amount)}</span></div>
+            ))}
+          </div>
+          <div className="card p-4">
+            <h3 className="mb-2 text-sm font-semibold">Referring doctors</h3>
+            {data.by_doctor.map((d) => (
+              <div key={d.doctor} className="flex justify-between border-b border-slate-100 py-1 text-sm last:border-0">
+                <span>{d.doctor} <span className="text-xs text-slate-400">({d.orders})</span></span><span>{money(d.commission)}</span>
+              </div>
+            ))}
+            {data.by_doctor.length === 0 && <div className="text-sm text-slate-400">—</div>}
+          </div>
+        </div>
+      </div>
+    </>
   )
 }
 

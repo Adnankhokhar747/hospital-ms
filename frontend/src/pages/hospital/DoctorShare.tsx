@@ -50,7 +50,7 @@ export default function DoctorShare() {
       {tab === 'summary' && (
         <>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 print:hidden">
-            <Stat label="Earned in period" value={`Rs ${money((t?.opd_share ?? 0) + (t?.referral_share ?? 0))}`} hint={`OPD ${money(t?.opd_share)} · Referral ${money(t?.referral_share)}`} />
+            <Stat label="Earned in period" value={`Rs ${money((t?.opd_share ?? 0) + (t?.referral_share ?? 0) + (t?.lab_share ?? 0))}`} hint={`OPD ${money(t?.opd_share)} · Referral ${money(t?.referral_share)} · Lab ${money(t?.lab_share)}`} />
             <Stat label="Paid in period" value={`Rs ${money(t?.paid)}`} />
             <Stat label="Bonus / deductions" value={`+${money(t?.bonus)} / −${money(t?.deduction)}`} />
             <Stat label="Total payable now" value={<span className="text-red-600">Rs {money(t?.closing)}</span>} hint={`as of ${to}`} />
@@ -62,8 +62,8 @@ export default function DoctorShare() {
                 <option value="">All doctors</option><option value="internal">Hospital doctors</option><option value="external">Outside referring doctors</option>
               </select>
               <button className="btn-light btn" onClick={() => downloadCsv(`doctor-payable-${from}-${to}`,
-                ['Doctor', 'Type', 'Opening', 'OPD patients', 'OPD share', 'Referred', 'Referral', 'Bonus', 'Deduction', 'Paid', 'Payable'],
-                rows.map((r) => [r.doctor.name, r.doctor.type, r.opening, r.opd_count, r.opd_share, r.referral_count, r.referral_share, r.bonus, r.deduction, r.paid, r.closing]))}>
+                ['Doctor', 'Type', 'Opening', 'OPD patients', 'OPD share', 'Referred', 'Referral', 'Lab orders', 'Lab commission', 'Bonus', 'Deduction', 'Paid', 'Payable'],
+                rows.map((r) => [r.doctor.name, r.doctor.type, r.opening, r.opd_count, r.opd_share, r.referral_count, r.referral_share, r.lab_count, r.lab_share, r.bonus, r.deduction, r.paid, r.closing]))}>
                 <Download size={15} /> Excel (CSV)
               </button>
             </div>
@@ -71,7 +71,7 @@ export default function DoctorShare() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Doctor</th><th className="text-right">Opening</th><th className="text-right">OPD share</th><th className="text-right">Referral</th>
+                  <th>Doctor</th><th className="text-right">Opening</th><th className="text-right">OPD share</th><th className="text-right">Referral</th><th className="text-right">Lab</th>
                   <th className="text-right">Bonus</th><th className="text-right">Deduction</th><th className="text-right">Paid</th><th className="text-right">Payable</th><th className="print:hidden" />
                 </tr>
               </thead>
@@ -85,6 +85,7 @@ export default function DoctorShare() {
                     <td className="text-right">{money(r.opening)}</td>
                     <td className="text-right">{money(r.opd_share)} <span className="text-xs text-slate-400">({r.opd_count})</span></td>
                     <td className="text-right">{money(r.referral_share)} <span className="text-xs text-slate-400">({r.referral_count})</span></td>
+                    <td className="text-right">{money(r.lab_share)} <span className="text-xs text-slate-400">({r.lab_count})</span></td>
                     <td className="text-right">{money(r.bonus)}</td>
                     <td className="text-right">{money(r.deduction)}</td>
                     <td className="text-right">{money(r.paid)}</td>
@@ -105,6 +106,7 @@ export default function DoctorShare() {
                     <td className="px-3 py-2 text-right">{money(t.opening)}</td>
                     <td className="px-3 py-2 text-right">{money(t.opd_share)}</td>
                     <td className="px-3 py-2 text-right">{money(t.referral_share)}</td>
+                    <td className="px-3 py-2 text-right">{money(t.lab_share)}</td>
                     <td className="px-3 py-2 text-right">{money(t.bonus)}</td>
                     <td className="px-3 py-2 text-right">{money(t.deduction)}</td>
                     <td className="px-3 py-2 text-right">{money(t.paid)}</td>

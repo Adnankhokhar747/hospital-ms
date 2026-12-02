@@ -49,7 +49,7 @@ export function DoctorStatementView({ doctorId, canManage }: { doctorId: number;
 
   const s = st.data
   if (!s) return null
-  const earned = s.entries.filter((e) => e.type === 'opd_share' || e.type === 'referral').reduce((a, e) => a + e.credit, 0)
+  const earned = s.entries.filter((e) => e.type === 'opd_share' || e.type === 'referral' || e.type === 'lab').reduce((a, e) => a + e.credit, 0)
   const paid = s.entries.filter((e) => e.type === 'payout').reduce((a, e) => a + e.debit, 0)
 
   return (
@@ -142,14 +142,14 @@ export function DoctorStatementView({ doctorId, canManage }: { doctorId: number;
             )}
           </div>
           <table className="table">
-            <thead><tr><th>Date</th><th>Token</th><th>Patient</th><th>Kind</th><th>Consultant</th><th className="text-right">Bill</th><th className="text-right">Earning</th></tr></thead>
+            <thead><tr><th>Date</th><th>Token</th><th>Patient</th><th>Kind</th><th>Consultant / tests</th><th className="text-right">Bill</th><th className="text-right">Earning</th></tr></thead>
             <tbody>
               {earnings.data?.rows.map((r) => (
                 <tr key={`${r.kind}-${r.id}`}>
                   <td>{r.date}</td>
-                  <td>#{r.token_no}</td>
+                  <td className="whitespace-nowrap">{r.kind === 'lab' ? r.token_no : `#${r.token_no}`}</td>
                   <td>{canManage ? <Link to={`/app/patients/${r.patient.id}`} className="hover:text-brand-700">{r.patient.name}</Link> : r.patient.name} <span className="text-xs text-slate-500">{r.patient.mr_no}</span></td>
-                  <td><Badge value={r.kind === 'opd' ? 'OPD' : 'referral'} /></td>
+                  <td><Badge value={r.kind === 'opd' ? 'OPD' : r.kind === 'lab' ? 'lab' : 'referral'} /></td>
                   <td>{r.consultant}</td>
                   <td className="text-right">{money(r.net_amount)}</td>
                   <td className="text-right font-medium">{money(r.earning)}</td>

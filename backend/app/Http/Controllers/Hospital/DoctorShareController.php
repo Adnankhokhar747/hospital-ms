@@ -51,7 +51,7 @@ class DoctorShareController extends Controller
             'rows' => $rows,
             'totals' => [
                 'opening' => $sum('opening'), 'opd_share' => $sum('opd_share'), 'referral_share' => $sum('referral_share'),
-                'bonus' => $sum('bonus'), 'deduction' => $sum('deduction'), 'paid' => $sum('paid'), 'closing' => $sum('closing'),
+                'lab_share' => $sum('lab_share'), 'bonus' => $sum('bonus'), 'deduction' => $sum('deduction'), 'paid' => $sum('paid'), 'closing' => $sum('closing'),
             ],
         ];
     }

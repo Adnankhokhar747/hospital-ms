@@ -83,19 +83,22 @@ class DoctorController extends Controller
             'opd_share_value' => $money,
             'referral_share_type' => $share,
             'referral_share_value' => $money,
+            'lab_share_type' => ['sometimes', Rule::in(['percent', 'fixed'])],
+            'lab_share_value' => $money,
             'daily_token_limit' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['boolean'],
             'user_id' => ['nullable', Rule::exists('users', 'id')->where('hospital_id', Tenant::id())],
         ]);
 
-        foreach (['opd', 'referral'] as $k) {
+        $data['lab_share_type'] ??= 'percent';
+        foreach (['opd', 'referral', 'lab'] as $k) {
             if ($data["{$k}_share_type"] === 'percent' && ($data["{$k}_share_value"] ?? 0) > 100) {
                 abort(422, 'Percentage share cannot be more than 100.');
             }
         }
 
         // nullable money fields -> 0
-        foreach (['consultation_fee', 'followup_fee', 'opd_share_value', 'referral_share_value', 'followup_days'] as $k) {
+        foreach (['consultation_fee', 'followup_fee', 'opd_share_value', 'referral_share_value', 'lab_share_value', 'followup_days'] as $k) {
             $data[$k] ??= 0;
         }
 

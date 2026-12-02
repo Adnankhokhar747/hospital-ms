@@ -9,7 +9,8 @@ import type { Doctor } from '../../lib/types'
 const blank = {
   name: '', specialization: '', qualification: '', phone: '', room_no: '', type: 'internal',
   consultation_fee: '', followup_fee: '', followup_days: '', opd_share_type: 'percent', opd_share_value: '',
-  referral_share_type: 'percent', referral_share_value: '', daily_token_limit: '', is_active: true, user_id: '',
+  referral_share_type: 'percent', referral_share_value: '', lab_share_type: 'percent', lab_share_value: '',
+  daily_token_limit: '', is_active: true, user_id: '',
 }
 type Form = typeof blank
 
@@ -44,7 +45,7 @@ export default function Doctors() {
             <tr>
               <th>Name</th>
               {tab === 'internal' && <><th>Room</th><th className="text-right">Fee</th><th className="text-right">Follow-up</th><th>Doctor share</th><th>Today</th></>}
-              <th>Referral commission</th><th>Status</th><th />
+              <th>OPD referral</th><th>Lab commission</th><th>Status</th><th />
             </tr>
           </thead>
           <tbody>
@@ -61,6 +62,7 @@ export default function Doctors() {
                   </>
                 )}
                 <td>{share(d.referral_share_type, d.referral_share_value)}</td>
+                <td>{share(d.lab_share_type, d.lab_share_value)}</td>
                 <td><Badge value={d.is_active ? 'active' : 'suspended'} /></td>
                 <td className="text-right">
                   {isAdmin && <button className="btn px-2 py-1 text-slate-500 hover:bg-slate-100" onClick={() => setEditing(d)}><Pencil size={14} /></button>}
@@ -161,7 +163,17 @@ function DoctorForm({ doctor, defaultType, onClose, onSaved }: { doctor: Doctor 
           </>
         )}
 
-        <h3 className="mb-2 mt-5 text-sm font-semibold">Referral commission (when this doctor refers a patient)</h3>
+        <h3 className="mb-2 mt-5 text-sm font-semibold">Lab commission (on lab tests this doctor prescribes / refers)</h3>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Commission type">
+            <select className="input" value={form.lab_share_type} onChange={(e) => set('lab_share_type', e.target.value)}>
+              <option value="percent">Percentage % of lab bill</option><option value="fixed">Fixed amount per order</option>
+            </select>
+          </Field>
+          <Field label={form.lab_share_type === 'percent' ? 'Commission %' : 'Amount (Rs)'}><input className="input" type="number" min={0} step="0.01" value={form.lab_share_value} onChange={(e) => set('lab_share_value', e.target.value)} /></Field>
+        </div>
+
+        <h3 className="mb-2 mt-5 text-sm font-semibold">OPD referral commission (when this doctor refers a patient to another doctor)</h3>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Commission type">
             <select className="input" value={form.referral_share_type} onChange={(e) => set('referral_share_type', e.target.value)}>

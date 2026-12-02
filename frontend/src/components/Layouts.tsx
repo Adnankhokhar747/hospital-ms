@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, Building2, ClipboardList, FlaskConical, LayoutDashboard, LogOut, Menu, Pill,
-  Stethoscope, Ticket, UserCog, Users as UsersIcon, Briefcase, HandCoins,
+  Stethoscope, Ticket, UserCog, Users as UsersIcon, Briefcase, HandCoins, TestTube, ListChecks,
 } from 'lucide-react'
 import { useState, type ComponentType } from 'react'
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
@@ -118,7 +118,13 @@ export function HospitalLayout() {
     if (user.role === 'doctor') items.push({ to: '/app/my-earnings', label: 'My Earnings', icon: HandCoins })
     else if (isAdmin || user.role === 'accountant') items.push({ to: '/app/doctor-share', label: 'Doctor Payouts', icon: HandCoins })
   }
-  if (hasModule('laboratory')) items.push({ to: '/app/lab', label: 'Laboratory', icon: FlaskConical, soon: true })
+  if (hasModule('laboratory')) {
+    items.push(
+      { to: '/app/lab/new', label: 'Lab Booking', icon: TestTube },
+      { to: '/app/lab', label: 'Lab Worklist', icon: FlaskConical, end: true },
+      { to: '/app/lab/tests', label: 'Test Catalog', icon: ListChecks },
+    )
+  }
   if (hasModule('pharmacy')) items.push({ to: '/app/pharmacy', label: 'Medical Store', icon: Pill, soon: true })
   if (hasModule('hrm')) items.push({ to: '/app/hrm', label: 'HRM & Payroll', icon: Briefcase, soon: true })
   if (hasModule('reports')) items.push({ to: '/app/reports', label: 'Reports', icon: BarChart3 })

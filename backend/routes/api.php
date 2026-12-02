@@ -3,6 +3,8 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Hospital\DoctorController;
 use App\Http\Controllers\Hospital\DoctorShareController;
+use App\Http\Controllers\Hospital\LabOrderController;
+use App\Http\Controllers\Hospital\LabTestController;
 use App\Http\Controllers\Hospital\PatientController;
 use App\Http\Controllers\Hospital\ReportController;
 use App\Http\Controllers\Hospital\UserController;
@@ -85,7 +87,29 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::delete('payouts/{payout}', [DoctorShareController::class, 'destroyPayout'])->middleware('role:hospital_admin');
         });
 
+        Route::prefix('lab')->middleware('module:laboratory')->group(function () {
+            Route::get('tests', [LabTestController::class, 'index']);
+            Route::get('tests/categories', [LabTestController::class, 'categories']);
+            Route::get('tests/{test}', [LabTestController::class, 'show']);
+            Route::middleware('role:hospital_admin')->group(function () {
+                Route::post('tests', [LabTestController::class, 'store']);
+                Route::post('tests/import-defaults', [LabTestController::class, 'importDefaults']);
+                Route::put('tests/{test}', [LabTestController::class, 'update']);
+                Route::delete('tests/{test}', [LabTestController::class, 'destroy']);
+            });
+
+            Route::get('orders', [LabOrderController::class, 'index']);
+            Route::post('orders', [LabOrderController::class, 'store']);
+            Route::get('orders/{order}', [LabOrderController::class, 'show']);
+            Route::post('orders/{order}/payments', [LabOrderController::class, 'payment']);
+            Route::post('orders/{order}/cancel', [LabOrderController::class, 'cancel']);
+            Route::post('orders/{order}/collect', [LabOrderController::class, 'collect']);
+            Route::put('orders/{order}/items/{item}/results', [LabOrderController::class, 'saveResults']);
+            Route::post('orders/{order}/items/{item}/verify', [LabOrderController::class, 'verify']);
+        });
+
         Route::prefix('reports')->middleware('module:reports')->group(function () {
+            Route::get('lab-tests', [ReportController::class, 'labTests']);
             Route::get('daily-cash', [ReportController::class, 'dailyCash']);
             Route::get('doctor-opd', [ReportController::class, 'doctorOpd']);
             Route::get('referrals', [ReportController::class, 'referrals']);
