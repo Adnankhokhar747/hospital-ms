@@ -34,7 +34,8 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
 | Demo lab technician | lab@demo.test | demo12345 |
 | Demo pharmacist | pharmacy@demo.test | demo12345 |
 | Demo HR manager | hr@demo.test | demo12345 |
-| Demo accountant | accounts@demo.test | demo12345 |
+| City Clinic admin (expiring in 5 days) | city@demo.test | demo12345 |
+| Green Valley admin (expired → login shows dues) | green@demo.test | demo12345 |
 
 ## How multi-hospital works
 
@@ -88,5 +89,19 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
   salary slip); daily cash includes expenses; timezone `Asia/Karachi` (`APP_TIMEZONE`); production setup:
   `.env.production.example` (MySQL), `php artisan hms:install` (super admin, no demo data), daily
   `hms:backup` (SQLite copy / mysqldump, 14 kept), `deploy/nginx.conf`, `deploy/deploy.sh` and **DEPLOY.md**.
+
+- [x] **Phase 7** – Assets & equipment (module `assets`, admin + accountant): furniture, machines, IT, vehicles with
+  code, category, department/location, quantity, make/model/serial, vendor, purchase (cash/bank purchases reach the cash
+  book), warranty / AMC / next service alerts, service & repair log (cost booked automatically in Expenses →
+  "Repair & Maintenance"), straight-line monthly depreciation (shown in Profit & Loss), dispose with gain/loss,
+  register print + CSV, asset card print.
+- [x] **Phase 8** – Platform billing: plans (price, cycle, modules, limits), hospital plan + agreed price, invoices
+  (subscription renewal or other charges, discount, tax, due date), payments (full payment extends the subscription
+  to the invoice period end; removing a payment rolls it back), MRR / outstanding / overdue, expired & expiring lists,
+  billing settings (company, bank details, tax, reminder days), A4 invoice print, `hms:billing` daily auto-renewal
+  invoices (scheduler 06:00). Hospital admin/accountant: Subscription page (plan, limits, expiry, invoices, how to pay)
+  and an expiry banner 15 days before. Expired hospitals see the pending invoice on the login screen.
+- [x] UI: grouped dropdown menu filtered by role, light/dark theme, print system (80mm thermal slips, A4 documents,
+  report pages with hospital header, full patient history).
 
 All planned phases are complete.

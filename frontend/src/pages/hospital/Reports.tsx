@@ -52,7 +52,7 @@ export default function Reports() {
 
 type Cash = {
   received: number; refunded: number; net: number
-  doctor_payouts: number; doctor_payouts_cash: number; supplier_payments: number; supplier_payments_cash: number; salaries: number; salaries_cash: number; advances: number; advances_cash: number; expenses: number; expenses_cash: number; cash_in_hand: number
+  doctor_payouts: number; doctor_payouts_cash: number; supplier_payments: number; supplier_payments_cash: number; salaries: number; salaries_cash: number; advances: number; advances_cash: number; expenses: number; expenses_cash: number; asset_purchases?: number; asset_purchases_cash?: number; cash_in_hand: number
   by_method: Record<string, number>; by_user: Record<string, number>; by_module: Record<string, number>
   entries: { key: string; date: string; module: string; patient: { id: number; mr_no: string; name: string } | null; party: string | null; description: string; method: string | null; reference_no: string | null; in: number; out: number; user: string | null }[]
 }
@@ -78,7 +78,7 @@ function DailyCash({ from, to }: { from: string; to: string }) {
         <Stat label="Doctor payouts" value={money(data.doctor_payouts)} hint={`${money(data.doctor_payouts_cash)} in cash`} />
         <Stat label="Supplier payments" value={money(data.supplier_payments)} hint={`${money(data.supplier_payments_cash)} in cash`} />
         <Stat label="Salaries & advances" value={money(data.salaries + data.advances)} hint={`${money(data.salaries_cash + data.advances_cash)} in cash`} />
-        <Stat label="Expenses" value={money(data.expenses)} hint={`${money(data.expenses_cash)} in cash`} />
+        <Stat label="Expenses" value={money(data.expenses)} hint={`${money(data.expenses_cash)} in cash${data.asset_purchases ? ` · assets bought ${money(data.asset_purchases)} (${money(data.asset_purchases_cash)} cash)` : ''}`} />
         <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Net cash after all cash payouts" />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">

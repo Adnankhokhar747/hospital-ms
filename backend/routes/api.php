@@ -24,6 +24,9 @@ use App\Http\Controllers\Pharmacy\PharmacyReportController;
 use App\Http\Controllers\Pharmacy\PurchaseController;
 use App\Http\Controllers\Pharmacy\SaleController;
 use App\Http\Controllers\Pharmacy\SupplierController;
+use App\Http\Controllers\Assets\AssetController;
+use App\Http\Controllers\Hospital\SubscriptionController;
+use App\Http\Controllers\Platform\BillingController;
 use App\Http\Controllers\Platform\HospitalController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +50,24 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('hospitals/{hospital}/status', [HospitalController::class, 'setStatus']);
         Route::post('hospitals/{hospital}/reset-admin-password', [HospitalController::class, 'resetAdminPassword']);
         Route::delete('hospitals/{hospital}', [HospitalController::class, 'destroy']);
+
+        // billing: plans, invoices, payments, subscription expiry
+        Route::get('billing/summary', [BillingController::class, 'summary']);
+        Route::get('plans', [BillingController::class, 'plans']);
+        Route::post('plans', [BillingController::class, 'storePlan']);
+        Route::put('plans/{plan}', [BillingController::class, 'updatePlan']);
+        Route::delete('plans/{plan}', [BillingController::class, 'destroyPlan']);
+        Route::post('hospitals/{hospital}/apply-plan', [BillingController::class, 'applyPlan']);
+        Route::get('hospitals/{hospital}/invoice-quote', [BillingController::class, 'quote']);
+        Route::get('invoices', [BillingController::class, 'invoices']);
+        Route::post('invoices', [BillingController::class, 'storeInvoice']);
+        Route::post('invoices/generate-due', [BillingController::class, 'generateDue']);
+        Route::get('invoices/{invoice}', [BillingController::class, 'showInvoice']);
+        Route::post('invoices/{invoice}/cancel', [BillingController::class, 'cancelInvoice']);
+        Route::post('invoices/{invoice}/payments', [BillingController::class, 'pay']);
+        Route::delete('payments/{payment}', [BillingController::class, 'destroyPayment']);
+        Route::get('settings', [BillingController::class, 'settings']);
+        Route::put('settings', [BillingController::class, 'saveSettings']);
     });
 
     /*
@@ -239,6 +260,30 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('cash-flow', [FinanceController::class, 'cashFlow']);
             Route::get('pdf/profit-loss', [PdfController::class, 'profitLoss']);
             Route::get('pdf/expenses', [PdfController::class, 'expenses']);
+        });
+
+        // Fixed assets: furniture, machines, equipment (hospital admin + accountant)
+        Route::prefix('assets')->middleware('module:assets')->group(function () {
+            Route::get('meta', [AssetController::class, 'meta']);
+            Route::get('summary', [AssetController::class, 'summary']);
+            Route::get('/', [AssetController::class, 'index']);
+            Route::post('/', [AssetController::class, 'store']);
+            Route::post('categories', [AssetController::class, 'storeCategory']);
+            Route::post('categories/defaults', [AssetController::class, 'importDefaults']);
+            Route::put('categories/{category}', [AssetController::class, 'updateCategory']);
+            Route::delete('categories/{category}', [AssetController::class, 'destroyCategory'])->middleware('role:hospital_admin');
+            Route::get('{asset}', [AssetController::class, 'show'])->whereNumber('asset');
+            Route::put('{asset}', [AssetController::class, 'update'])->whereNumber('asset');
+            Route::delete('{asset}', [AssetController::class, 'destroy'])->whereNumber('asset')->middleware('role:hospital_admin');
+            Route::post('{asset}/dispose', [AssetController::class, 'dispose'])->whereNumber('asset');
+            Route::post('{asset}/maintenance', [AssetController::class, 'storeMaintenance'])->whereNumber('asset');
+            Route::delete('{asset}/maintenance/{maintenance}', [AssetController::class, 'destroyMaintenance'])->whereNumber('asset');
+        });
+
+        // Own subscription & platform invoices (read-only)
+        Route::middleware('role:hospital_admin,accountant')->group(function () {
+            Route::get('subscription', [SubscriptionController::class, 'show']);
+            Route::get('subscription/invoices/{invoice}', [SubscriptionController::class, 'invoice']);
         });
 
         Route::prefix('reports')->middleware('module:reports')->group(function () {

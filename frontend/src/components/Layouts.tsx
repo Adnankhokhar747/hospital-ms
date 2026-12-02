@@ -1,7 +1,7 @@
 import {
   Activity, BarChart3, Building2, ChevronDown, ClipboardList, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Pill, Sun,
   Stethoscope, Ticket, UserCog, Users as UsersIcon, HandCoins, TestTube, ListChecks, ShoppingCart, Receipt, Truck, PackagePlus, PieChart,
-  IdCard, CalendarCheck, CalendarOff, Wallet, Coins, Settings2, FileBarChart, ReceiptText, TrendingUp, X,
+  IdCard, CalendarCheck, CalendarOff, Wallet, Coins, Settings2, FileBarChart, ReceiptText, TrendingUp, X, Armchair, CreditCard, Layers, FileText, AlertTriangle,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -120,9 +120,26 @@ function Shell({ entries, title, subtitle }: { entries: Entry[]; title: string; 
           </div>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+          <ExpiryBanner />
           <Outlet />
         </main>
       </div>
+    </div>
+  )
+}
+
+/** Reminds hospital admin / accountant before the subscription runs out. */
+function ExpiryBanner() {
+  const { user } = useAuth()
+  const exp = user?.hospital?.subscription_expires_at
+  if (!exp || !user || !['hospital_admin', 'accountant'].includes(user.role)) return null
+  const days = Math.round((new Date(exp + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000)
+  if (days > 15) return null
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 print:hidden">
+      <AlertTriangle size={16} />
+      <span>{days === 0 ? 'Your subscription ends today.' : `Your subscription ends in ${days} day${days === 1 ? '' : 's'} (${exp}).`} Please clear the invoice to avoid interruption.</span>
+      <NavLink to="/app/subscription" className="ml-auto font-medium underline">View invoice</NavLink>
     </div>
   )
 }
@@ -140,6 +157,9 @@ export function PlatformLayout() {
       entries={[
         { to: '/platform', label: 'Dashboard', icon: LayoutDashboard, end: true },
         { to: '/platform/hospitals', label: 'Hospitals', icon: Building2 },
+        { to: '/platform/billing', label: 'Billing & Invoices', icon: FileText },
+        { to: '/platform/plans', label: 'Plans', icon: Layers },
+        { to: '/platform/settings', label: 'Billing Settings', icon: Settings2 },
       ]}
     />
   )
@@ -207,8 +227,10 @@ export function HospitalLayout() {
     if (links.length === 1) entries.push(links[0]) // no point in a dropdown with one link
     else if (links.length) entries.push({ ...g, links })
   }
+  if (hasModule('assets') && (role === ADMIN || role === 'accountant')) entries.push({ to: '/app/assets', label: 'Assets & Equipment', icon: Armchair })
   if (hasModule('reports')) entries.push({ to: '/app/reports', label: 'Reports', icon: BarChart3 })
   if (role === ADMIN) entries.push({ to: '/app/users', label: 'Users & Roles', icon: UserCog })
+  if (role === ADMIN || role === 'accountant') entries.push({ to: '/app/subscription', label: 'Subscription', icon: CreditCard })
 
   return <Shell title={user.hospital?.name ?? 'Hospital'} subtitle={`Code: ${user.hospital?.code ?? ''}`} entries={entries} />
 }

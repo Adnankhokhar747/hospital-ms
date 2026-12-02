@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Power } from 'lucide-react'
+import { FileText, Pencil, Plus, Power } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { Alert, Badge, Empty, Field, Modal, PageHeader, UsageBar } from '../../components/ui'
-import { api, errorMessage } from '../../lib/api'
+import { api, errorMessage, money } from '../../lib/api'
+import { cycleLabel, expiryInfo, type Plan } from '../../lib/billing'
 import type { Hospital } from '../../lib/types'
 
 type Meta = { modules: { key: string; label: string }[] }
@@ -11,6 +13,7 @@ const emptyForm = {
   name: '', code: '', phone: '', email: '', address: '', subscription_expires_at: '', notes: '',
   modules: ['opd', 'reports'] as string[],
   max_doctors: '5', max_patients: '5000', max_employees: '20', max_users: '5',
+  plan_id: '', billing_price: '', billing_months: '1',
   admin_name: '', admin_email: '', admin_password: '', admin_phone: '',
 }
 type Form = typeof emptyForm
@@ -32,6 +35,7 @@ export default function Hospitals() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['hospitals'] }),
   })
 
+  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api.get<Plan[]>('/platform/plans').then((r) => r.data) })
   const moduleLabel = (k: string) => meta.data?.modules.find((m) => m.key === k)?.label ?? k
 
   return (
@@ -56,8 +60,15 @@ export default function Hospitals() {
                 <div className="text-xs text-slate-500">
                   {h.code} · {h.phone || 'no phone'} · expires {h.subscription_expires_at || 'never'}
                 </div>
+                <div className="mt-0.5 text-xs text-slate-500">
+                  {h.plan?.name ?? 'No plan'} · Rs {money(h.cycle_price)} {cycleLabel(h.billing_months).toLowerCase()}
+                  {h.outstanding > 0 && <span className="font-medium text-red-600"> · due Rs {money(h.outstanding)}</span>}
+                </div>
               </div>
-              <Badge value={h.is_active ? 'active' : 'suspended'} />
+              <div className="flex flex-col items-end gap-1">
+                <Badge value={h.status === 'suspended' ? 'suspended' : h.is_active ? 'active' : 'expired'} />
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${expiryInfo(h.days_left).tone}`}>{expiryInfo(h.days_left).text}</span>
+              </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-1">
               {h.modules.length ? h.modules.map((m) => (
@@ -70,7 +81,7 @@ export default function Hospitals() {
               <UsageBar label="Employees" {...h.usage.employees} />
               <UsageBar label="Users" {...h.usage.users} />
             </div>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               <button className="btn-light btn" onClick={() => { setEditing(h); setOpen(true) }}>
                 <Pencil size={15} /> Edit / Modules / Limits
               </button>
@@ -82,6 +93,8 @@ export default function Hospitals() {
               >
                 <Power size={15} /> {h.status === 'active' ? 'Suspend' : 'Activate'}
               </button>
+              <Link className="btn-light btn" to={`/platform/billing?hospital=${h.id}&status=`}><FileText size={15} /> Invoices</Link>
+              <Link className="btn-light btn" to={`/platform/billing?hospital=${h.id}&new=1`}><Plus size={15} /> Invoice</Link>
             </div>
           </div>
         ))}
@@ -92,6 +105,7 @@ export default function Hospitals() {
         <HospitalForm
           hospital={editing}
           modules={meta.data?.modules ?? []}
+          plans={plans.data ?? []}
           onClose={() => setOpen(false)}
           onSaved={() => {
             setOpen(false)
@@ -103,9 +117,10 @@ export default function Hospitals() {
   )
 }
 
-function HospitalForm({ hospital, modules, onClose, onSaved }: {
+function HospitalForm({ hospital, modules, plans, onClose, onSaved }: {
   hospital: Hospital | null
   modules: { key: string; label: string }[]
+  plans: Plan[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -118,6 +133,8 @@ function HospitalForm({ hospital, modules, onClose, onSaved }: {
           modules: hospital.modules,
           max_doctors: hospital.max_doctors?.toString() ?? '', max_patients: hospital.max_patients?.toString() ?? '',
           max_employees: hospital.max_employees?.toString() ?? '', max_users: hospital.max_users?.toString() ?? '',
+          plan_id: hospital.plan_id?.toString() ?? '', billing_price: hospital.billing_price ? String(Number(hospital.billing_price)) : '',
+          billing_months: String(hospital.billing_months ?? 1),
         }
       : emptyForm,
   )
@@ -134,6 +151,7 @@ function HospitalForm({ hospital, modules, onClose, onSaved }: {
         max_doctors: num(form.max_doctors), max_patients: num(form.max_patients),
         max_employees: num(form.max_employees), max_users: num(form.max_users),
         subscription_expires_at: form.subscription_expires_at || null,
+        plan_id: num(form.plan_id), billing_price: num(form.billing_price), billing_months: Number(form.billing_months),
       }
       return hospital ? api.put(`/platform/hospitals/${hospital.id}`, payload) : api.post('/platform/hospitals', payload)
     },
@@ -165,6 +183,28 @@ function HospitalForm({ hospital, modules, onClose, onSaved }: {
           <Field label="Email"><input className="input" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} /></Field>
           <Field label="Address" className="sm:col-span-2"><input className="input" value={form.address} onChange={(e) => set('address', e.target.value)} /></Field>
           <Field label="Subscription expires on (empty = never)"><input className="input" type="date" value={form.subscription_expires_at} onChange={(e) => set('subscription_expires_at', e.target.value)} /></Field>
+        </div>
+
+        <h3 className="mb-2 mt-5 text-sm font-semibold">Plan & billing</h3>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Plan (fills modules & limits)">
+            <select className="input" value={form.plan_id} onChange={(e) => {
+              const p = plans.find((x) => String(x.id) === e.target.value)
+              const s = (v: number | null) => (v === null ? '' : String(v))
+              setForm((f) => p ? { ...f, plan_id: e.target.value, modules: p.modules, max_doctors: s(p.max_doctors), max_patients: s(p.max_patients),
+                max_employees: s(p.max_employees), max_users: s(p.max_users), billing_price: String(Number(p.price)), billing_months: String(p.billing_months) }
+                : { ...f, plan_id: '' })
+            }}>
+              <option value="">Custom (no plan)</option>
+              {plans.filter((p) => p.is_active || String(p.id) === form.plan_id).map((p) => <option key={p.id} value={p.id}>{p.name} — Rs {money(p.price)} {cycleLabel(p.billing_months).toLowerCase()}</option>)}
+            </select>
+          </Field>
+          <Field label="Agreed price per cycle (Rs)"><input className="input" type="number" min={0} step="0.01" value={form.billing_price} onChange={(e) => set('billing_price', e.target.value)} /></Field>
+          <Field label="Billing cycle">
+            <select className="input" value={form.billing_months} onChange={(e) => set('billing_months', e.target.value)}>
+              {[1, 3, 6, 12].map((m) => <option key={m} value={m}>{cycleLabel(m)}</option>)}
+            </select>
+          </Field>
         </div>
 
         <h3 className="mb-2 mt-5 text-sm font-semibold">Modules allowed</h3>

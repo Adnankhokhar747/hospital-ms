@@ -23,6 +23,9 @@
     @foreach ($pl['operating_expenses']['by_category'] as $cat => $amt)
         <tr><td>{{ $cat }}</td><td class="r">{{ $m($amt) }}</td></tr>
     @endforeach
+    @if (($pl['operating_expenses']['depreciation'] ?? 0) > 0)
+        <tr><td>Depreciation of fixed assets</td><td class="r">{{ $m($pl['operating_expenses']['depreciation']) }}</td></tr>
+    @endif
     <tr class="total"><td>Total operating expenses</td><td class="r">{{ $m($pl['operating_expenses']['total']) }}</td></tr>
 </table>
 <div class="box b" style="font-size:13px">

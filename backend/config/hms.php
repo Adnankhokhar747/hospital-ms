@@ -12,6 +12,7 @@ return [
         'pharmacy' => 'Medical Store / Pharmacy',
         'hrm' => 'HRM & Payroll',
         'finance' => 'Expenses & Profit / Loss',
+        'assets' => 'Assets & Equipment',
         'reports' => 'Reports',
     ],
 
@@ -32,7 +33,7 @@ return [
         'doctor' => ['opd', 'doctor_share'], // doctor sees only his own earnings
         'lab' => ['laboratory'],
         'pharmacist' => ['pharmacy'],
-        'accountant' => ['opd', 'laboratory', 'pharmacy', 'doctor_share', 'reports', 'hrm', 'finance'], // hrm: pays salaries & advances, read-only otherwise
+        'accountant' => ['opd', 'laboratory', 'pharmacy', 'doctor_share', 'reports', 'hrm', 'finance', 'assets'], // hrm: pays salaries & advances, read-only otherwise
         'hr' => ['hrm'],
     ],
 
@@ -40,6 +41,13 @@ return [
 
     'default_expense_categories' => ['Rent', 'Electricity', 'Gas', 'Water', 'Internet & Phone', 'Repair & Maintenance',
         'Cleaning & Laundry', 'Stationery & Printing', 'Medical Consumables', 'Fuel & Transport', 'Food & Refreshment', 'Marketing', 'Taxes & Fees', 'Miscellaneous'],
+
+    // asset categories created by "Load defaults": name, type, useful life (years) for depreciation
+    'default_asset_categories' => [
+        ['Furniture & Fixtures', 'furniture', 10], ['Medical Equipment', 'equipment', 7], ['Laboratory Equipment', 'equipment', 7],
+        ['IT & Computers', 'it', 3], ['Electrical & Appliances', 'equipment', 5], ['Office Equipment', 'equipment', 5],
+        ['Vehicles & Ambulance', 'vehicle', 8], ['Building & Civil Work', 'building', 20],
+    ],
 
     'hrm' => [
         'late_grace_minutes' => 15, // check-in later than duty start + grace = late

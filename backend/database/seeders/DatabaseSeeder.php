@@ -28,18 +28,43 @@ class DatabaseSeeder extends Seeder
             'role' => 'super_admin',
         ]);
 
+        // Subscription plans the platform sells
+        $all = array_keys(config('hms.modules'));
+        foreach ([
+            ['Basic', 'Reception, tokens and reports for a small clinic', 5000, 1, ['opd', 'doctor_share', 'reports'], 5, 10000, 15, 5],
+            ['Standard', 'Clinic + laboratory + medical store', 12000, 1, ['opd', 'doctor_share', 'laboratory', 'pharmacy', 'reports'], 15, 50000, 50, 15],
+            ['Premium', 'Every module incl. HR, finance and assets', 25000, 1, $all, 50, null, 200, 40],
+            ['Premium Yearly', 'Premium billed yearly (2 months free)', 250000, 12, $all, 50, null, 200, 40],
+        ] as [$name, $desc, $price, $months, $mods, $doc, $pat, $emp, $usr]) {
+            \App\Models\Plan::updateOrCreate(['name' => $name], [
+                'description' => $desc, 'price' => $price, 'billing_months' => $months, 'modules' => $mods,
+                'max_doctors' => $doc, 'max_patients' => $pat, 'max_employees' => $emp, 'max_users' => $usr,
+            ]);
+        }
+        $premium = \App\Models\Plan::where('name', 'Premium')->first();
+        foreach (['company_name' => 'HMS Cloud', 'address' => 'Office 5, Tech Park, Lahore', 'phone' => '0300-1112233',
+            'bank_details' => "Bank: Demo Bank Ltd
+Title: HMS Cloud
+IBAN: PK00DEMO0000000000000000"] as $k => $v) {
+            \App\Models\PlatformSetting::firstOrCreate(['key' => $k], ['value' => $v]);
+        }
+
         // Demo hospital with all modules
         $hospital = Hospital::updateOrCreate(['code' => 'DEMO'], [
             'name' => 'Demo Hospital',
             'phone' => '0300-0000000',
             'address' => 'Main Road, City',
             'status' => 'active',
-            'subscription_expires_at' => now()->addYear()->toDateString(),
+            'subscription_expires_at' => today()->subMonth()->endOfMonth()->toDateString(), // moved on by the paid invoices below
             'modules' => array_keys(config('hms.modules')),
             'max_doctors' => 20,
             'max_patients' => 50000,
             'max_employees' => 100,
             'max_users' => 25,
+            'plan_id' => $premium->id,
+            'billing_price' => 25000,
+            'billing_months' => 1,
+            'subscription_started_at' => today()->subMonths(2)->toDateString(),
         ]);
 
         User::updateOrCreate(['email' => 'admin@demo.test'], [
@@ -178,6 +203,60 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        // Assets: categories and a few items (furniture + machines)
+        $assets = app(\App\Services\AssetService::class);
+        $assets->importDefaults();
+        if (! \App\Models\Asset::exists()) {
+            $cat = \App\Models\AssetCategory::pluck('id', 'name');
+            $dept = Department::pluck('id', 'name');
+            $admin = User::where('email', 'admin@demo.test')->first();
+            foreach ([
+                ['Ultrasound Machine', 'Medical Equipment', 'Doctors', 'Room 2', 1, 'GE', 'Logiq P9', 'US-88231', '-14 months', 1850000, 'bank', 'TRX-5531', 100000, '+10 months', '+20 days'],
+                ['Chemistry Analyzer', 'Laboratory Equipment', 'Laboratory', 'Lab', 1, 'Mindray', 'BS-240', 'MR-24011', '-8 months', 950000, 'bank', 'TRX-6120', 50000, '+4 months', '-3 days'],
+                ['Patient Beds (manual)', 'Furniture & Fixtures', 'Nursing', 'Ward A', 12, 'Local', null, null, '-26 months', 360000, 'cash', null, 24000, null, null],
+                ['Waiting Area Chairs', 'Furniture & Fixtures', 'Reception', 'Reception', 30, 'Interwood', null, null, '-26 months', 135000, 'cash', null, 0, null, null],
+                ['Reception Computers', 'IT & Computers', 'Reception', 'Reception', 3, 'Dell', 'OptiPlex 3000', null, '-5 months', 285000, 'bank', 'TRX-7002', 15000, '+19 months', null],
+                ['Diesel Generator 30 kVA', 'Electrical & Appliances', 'Administration', 'Back yard', 1, 'Perkins', '30kVA', 'PK-30-9912', '-3 years', 1200000, 'bank', 'TRX-1209', 150000, null, '+6 days'],
+            ] as [$name, $c, $d, $loc, $qty, $brand, $model, $sn, $ago, $cost, $method, $ref, $salvage, $warranty, $service]) {
+                $assets->create([
+                    'name' => $name, 'asset_category_id' => $cat[$c], 'department_id' => $dept[$d] ?? null, 'location' => $loc,
+                    'quantity' => $qty, 'brand' => $brand, 'model' => $model, 'serial_no' => $sn, 'vendor' => $brand.' Distributor',
+                    'purchase_date' => today()->modify($ago)->toDateString(), 'purchase_cost' => $cost, 'payment_method' => $method,
+                    'reference_no' => $ref, 'salvage_value' => $salvage, 'condition' => 'good', 'status' => 'in_use',
+                    'warranty_until' => $warranty ? today()->modify($warranty)->toDateString() : null,
+                    'next_service_date' => $service ? today()->modify($service)->toDateString() : null,
+                ], $admin->id);
+            }
+        }
+
         Tenant::set(null);
+
+        // Two more hospitals so the platform billing screens show "expiring" and "expired"
+        foreach ([['CITY', 'City Clinic', 'Basic', 5, 'city@demo.test'], ['GREEN', 'Green Valley Hospital', 'Standard', -3, 'green@demo.test']] as [$code, $name, $planName, $days, $email]) {
+            $plan = \App\Models\Plan::where('name', $planName)->first();
+            $h = Hospital::updateOrCreate(['code' => $code], [
+                'name' => $name, 'status' => 'active', 'phone' => '042-'.rand(3000000, 3999999), 'address' => 'Lahore',
+                'subscription_expires_at' => today()->addDays($days)->toDateString(), 'subscription_started_at' => today()->subMonths(3)->toDateString(),
+                'modules' => $plan->modules, 'plan_id' => $plan->id, 'billing_price' => $plan->price, 'billing_months' => 1,
+                'max_doctors' => $plan->max_doctors, 'max_patients' => $plan->max_patients, 'max_employees' => $plan->max_employees, 'max_users' => $plan->max_users,
+            ]);
+            User::updateOrCreate(['email' => $email], ['hospital_id' => $h->id, 'name' => "{$name} Admin", 'password' => 'demo12345', 'role' => 'hospital_admin']);
+        }
+
+        // Platform invoices: last month + this month paid (expiry = end of this month), next month's renewal open
+        if (! \App\Models\PlatformInvoice::exists()) {
+            $billing = app(\App\Services\BillingService::class);
+            $super = User::where('email', 'admin@platform.test')->first();
+            foreach ([today()->subMonth(), today()] as $m) {
+                $inv = $billing->createInvoice($hospital->fresh('plan'), [
+                    'invoice_date' => $m->copy()->startOfMonth()->toDateString(),
+                    'period_from' => $m->copy()->startOfMonth()->toDateString(),
+                    'period_to' => $m->copy()->endOfMonth()->toDateString(),
+                ], $super->id);
+                $billing->recordPayment($inv, ['amount' => $inv->total, 'payment_method' => 'bank', 'reference_no' => 'IBFT-'.$m->format('ym'),
+                    'payment_date' => $m->copy()->startOfMonth()->addDays(2)->min(today())->toDateString()], $super->id);
+            }
+            $billing->createInvoice($hospital->fresh('plan'), [], $super->id); // next month, unpaid
+        }
     }
 }

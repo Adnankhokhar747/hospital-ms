@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Asset;
 use App\Models\DoctorPayout;
 use App\Models\EmployeeAdvance;
 use App\Models\Expense;
@@ -84,9 +85,12 @@ class CashBook
         $expenses = Expense::with('category:id,name', 'creator:id,name')->whereBetween('expense_date', [$from, $to])
             ->orderBy('expense_date')->orderBy('id')->get();
 
+        // fixed assets bought with cash / bank (null payment method = donated or opening balance)
+        $assetBuys = Asset::with('category:id,name')->whereNotNull('payment_method')->whereBetween('purchase_date', [$from, $to])->get();
+
         $cashCollected = $sum($entries->where('method', 'cash'));
         $cashOut = $cash($payouts, 'amount') + $cash($supplierPayments, 'amount') + $cash($salaries, 'net')
-            + $cash($advances, 'amount') + $cash($expenses, 'amount');
+            + $cash($advances, 'amount') + $cash($expenses, 'amount') + $cash($assetBuys, 'purchase_cost');
 
         return $this->cashFor($from, $to, $entries) + [
             'doctor_payouts' => $total($payouts, 'amount'),
@@ -99,6 +103,8 @@ class CashBook
             'advances_cash' => $cash($advances, 'amount'),
             'expenses' => $total($expenses, 'amount'),
             'expenses_cash' => $cash($expenses, 'amount'),
+            'asset_purchases' => $total($assetBuys, 'purchase_cost'),
+            'asset_purchases_cash' => $cash($assetBuys, 'purchase_cost'),
             'cash_received' => $cashCollected,
             'cash_paid_out' => round($cashOut, 2),
             'cash_in_hand' => round($cashCollected - $cashOut, 2),

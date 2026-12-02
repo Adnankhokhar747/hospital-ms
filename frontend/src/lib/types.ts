@@ -17,6 +17,14 @@ export type Hospital = {
   notes: string | null
   usage: Usage
   is_active: boolean
+  plan_id: number | null
+  plan?: { id: number; name: string } | null
+  billing_price: string | null
+  billing_months: number
+  subscription_started_at: string | null
+  days_left: number | null
+  cycle_price: number
+  outstanding: number
 }
 
 export type AuthUser = {

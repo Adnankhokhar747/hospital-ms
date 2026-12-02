@@ -48,8 +48,9 @@ class FinanceController extends Controller
                 'salaries' => $s['salaries'],
                 'advances' => $s['advances'],
                 'expenses' => $s['expenses'],
+                'asset_purchases' => $s['asset_purchases'],
             ],
-            'net_cash_flow' => round($s['net'] - $s['doctor_payouts'] - $s['supplier_payments'] - $s['salaries'] - $s['advances'] - $s['expenses'], 2),
+            'net_cash_flow' => round($s['net'] - $s['doctor_payouts'] - $s['supplier_payments'] - $s['salaries'] - $s['advances'] - $s['expenses'] - $s['asset_purchases'], 2),
             'cash_in_hand' => $s['cash_in_hand'],
             'by_method' => $s['by_method'],
         ];

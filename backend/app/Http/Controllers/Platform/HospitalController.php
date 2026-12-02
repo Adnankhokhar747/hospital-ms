@@ -60,6 +60,8 @@ class HospitalController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request);
+        $data['billing_months'] ??= 1;
+        $data['subscription_started_at'] = today()->toDateString();
         $admin = $request->validate([
             'admin_name' => ['required', 'string', 'max:120'],
             'admin_email' => ['required', 'email', 'unique:users,email'],
@@ -87,6 +89,7 @@ class HospitalController extends Controller
     public function update(Request $request, Hospital $hospital)
     {
         $data = $this->validated($request, $hospital);
+        $data['billing_months'] ??= $hospital->billing_months;
         $hospital->update($data);
         AuditLog::record('hospital.updated', $hospital, $hospital->getChanges());
 
@@ -147,11 +150,20 @@ class HospitalController extends Controller
             'max_employees' => $limit,
             'max_users' => $limit,
             'notes' => ['nullable', 'string', 'max:2000'],
+            'plan_id' => ['nullable', 'integer', 'exists:plans,id'],
+            'billing_price' => ['nullable', 'numeric', 'min:0'],
+            'billing_months' => ['nullable', 'integer', Rule::in([1, 3, 6, 12])],
         ]);
     }
 
     protected function present(Hospital $h): array
     {
-        return $h->toArray() + ['usage' => $h->usage(), 'is_active' => $h->isActive()];
+        $h->loadMissing('plan:id,name');
+
+        return $h->toArray() + [
+            'usage' => $h->usage(), 'is_active' => $h->isActive(), 'days_left' => $h->daysLeft(),
+            'cycle_price' => $h->cyclePrice(),
+            'outstanding' => round((float) $h->invoices()->whereIn('status', ['unpaid', 'partial'])->get()->sum('balance'), 2),
+        ];
     }
 }

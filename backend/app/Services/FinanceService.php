@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Asset;
 use App\Models\DoctorPayout;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
@@ -98,7 +99,9 @@ class FinanceService
             ->groupBy(fn ($e) => $e->category?->name ?? 'Other')
             ->map(fn ($g) => round((float) $g->sum('amount'), 2))->sortDesc();
         $otherExpenses = round($byCategory->sum(), 2);
-        $operating = round($salaries + $otherExpenses, 2);
+        // fixed assets wear out: straight-line depreciation of the months in the period
+        $depreciation = round(Asset::whereDate('purchase_date', '<=', $to)->get()->sum(fn ($a) => $a->depreciationBetween($from, $to)), 2);
+        $operating = round($salaries + $otherExpenses + $depreciation, 2);
         $net = round($grossProfit - $operating, 2);
 
         return [
@@ -117,6 +120,7 @@ class FinanceService
                 'salaries' => $salaries,
                 'payroll_months' => $slips->pluck('month')->unique()->sort()->values()->all(),
                 'by_category' => $byCategory,
+                'depreciation' => $depreciation,
                 'total' => $operating,
             ],
             'net_profit' => $net,

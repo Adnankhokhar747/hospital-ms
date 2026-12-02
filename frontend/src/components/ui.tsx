@@ -68,12 +68,21 @@ const badgeTones: Record<string, string> = {
   cancelled: 'bg-red-100 text-red-700',
   followup: 'bg-violet-100 text-violet-700',
   new: 'bg-slate-100 text-slate-700',
+  paid: 'bg-emerald-100 text-emerald-700',
+  unpaid: 'bg-amber-100 text-amber-700',
+  partial: 'bg-sky-100 text-sky-700',
+  overdue: 'bg-red-100 text-red-700',
+  expired: 'bg-red-100 text-red-700',
+  in_use: 'bg-emerald-100 text-emerald-700',
+  in_store: 'bg-slate-100 text-slate-700',
+  under_maintenance: 'bg-amber-100 text-amber-700',
+  disposed: 'bg-red-100 text-red-700',
 }
 
 export function Badge({ value }: { value: string }) {
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${badgeTones[value] ?? 'bg-slate-100 text-slate-700'}`}>
-      {value.replace('_', ' ')}
+    <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${badgeTones[value] ?? 'bg-slate-100 text-slate-700'}`}>
+      {value.replaceAll('_', ' ')}
     </span>
   )
 }

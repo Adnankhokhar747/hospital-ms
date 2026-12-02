@@ -12,7 +12,7 @@ type PL = {
   income: { opd: number; laboratory: number; pharmacy: number; total: number }
   direct_costs: { doctor_opd_share: number; referral_commission: number; doctor_bonus_less_deductions: number; medicine_cost: number; total: number }
   gross_profit: number
-  operating_expenses: { salaries: number; payroll_months: string[]; by_category: Record<string, number>; total: number }
+  operating_expenses: { salaries: number; payroll_months: string[]; by_category: Record<string, number>; depreciation?: number; total: number }
   net_profit: number
   margin: number | null
 }
@@ -86,6 +86,7 @@ export default function ProfitLoss() {
               <Section title="Operating expenses">
                 <Line label={`Salaries${d.operating_expenses.payroll_months.length ? ` (${d.operating_expenses.payroll_months.map(monthLabel).join(', ')})` : ''}`} value={d.operating_expenses.salaries} />
                 {Object.entries(d.operating_expenses.by_category).map(([k, v]) => <Line key={k} label={k} value={v} />)}
+                {!!d.operating_expenses.depreciation && <Line label="Depreciation of fixed assets" value={d.operating_expenses.depreciation} />}
                 <Line label="Total operating expenses" value={d.operating_expenses.total} total />
               </Section>
               <div className={`mt-3 flex justify-between rounded-md border-2 px-3 py-2 text-lg font-bold ${d.net_profit >= 0 ? 'border-emerald-600 text-emerald-700' : 'border-red-600 text-red-700'}`}>
@@ -107,6 +108,7 @@ export default function ProfitLoss() {
                   <Line label="Salaries paid" value={-cf.data.out.salaries} />
                   <Line label="Advances given" value={-cf.data.out.advances} />
                   <Line label="Expenses" value={-cf.data.out.expenses} />
+                  {!!cf.data.out.asset_purchases && <Line label="Assets bought" value={-cf.data.out.asset_purchases} />}
                   <Line label="Net cash flow" value={cf.data.net_cash_flow} total />
                   <p className="mt-2 text-xs text-slate-500">Cash in hand (cash only): <b>Rs {money(cf.data.cash_in_hand)}</b></p>
                 </div>

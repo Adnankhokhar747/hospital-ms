@@ -11,6 +11,7 @@ class Hospital extends Model
         'name', 'code', 'phone', 'email', 'address', 'logo_path', 'status',
         'subscription_expires_at', 'modules', 'max_doctors', 'max_patients',
         'max_employees', 'max_users', 'notes',
+        'plan_id', 'billing_price', 'billing_months', 'subscription_started_at',
     ];
 
     protected function casts(): array
@@ -22,6 +23,9 @@ class Hospital extends Model
             'max_patients' => 'integer',
             'max_employees' => 'integer',
             'max_users' => 'integer',
+            'billing_price' => 'decimal:2',
+            'billing_months' => 'integer',
+            'subscription_started_at' => 'date:Y-m-d',
         ];
     }
 
@@ -38,6 +42,28 @@ class Hospital extends Model
     public function patients(): HasMany
     {
         return $this->hasMany(Patient::class);
+    }
+
+    public function plan(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(PlatformInvoice::class);
+    }
+
+    /** Days until the subscription ends (negative = expired, null = never expires). */
+    public function daysLeft(): ?int
+    {
+        return $this->subscription_expires_at ? (int) today()->diffInDays($this->subscription_expires_at, false) : null;
+    }
+
+    /** Price charged per billing cycle: agreed price, else the plan's price. */
+    public function cyclePrice(): float
+    {
+        return (float) ($this->billing_price ?? $this->plan?->price ?? 0);
     }
 
     public function hasModule(string $module): bool

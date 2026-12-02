@@ -80,7 +80,7 @@ class AttendanceController extends Controller
             'days' => $start->daysInMonth,
             'holidays' => Holiday::whereBetween('date', [$start->toDateString(), $end->toDateString()])->get(['date', 'name']),
             'rows' => $employees->map(fn (Employee $e) => [
-                'employee' => $e->only(['id', 'emp_code', 'name', 'designation', 'join_date', 'leave_date']) + ['department' => $e->department?->name],
+                'employee' => collect($e->toArray())->only(['id', 'emp_code', 'name', 'designation', 'join_date', 'leave_date'])->all() + ['department' => $e->department?->name],
                 'marks' => ($marks->get($e->id) ?? collect())->mapWithKeys(fn ($a) => [(int) $a->date->format('j') => $a->status]),
                 'summary' => $this->hrm->monthSummary($e, $month),
             ]),

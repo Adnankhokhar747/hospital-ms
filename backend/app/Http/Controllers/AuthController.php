@@ -25,7 +25,19 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => 'Your account is disabled.']);
         }
         if ($user->hospital && ! $user->hospital->isActive()) {
-            throw ValidationException::withMessages(['email' => 'Hospital account is suspended or subscription expired.']);
+            $h = $user->hospital;
+            if ($h->status !== 'active') {
+                throw ValidationException::withMessages(['email' => 'Hospital account is suspended. Contact the software provider.']);
+            }
+            // expired: tell them what is due and where to pay
+            $open = \App\Models\PlatformInvoice::where('hospital_id', $h->id)->whereIn('status', ['unpaid', 'partial'])->orderBy('due_date')->get();
+            $pay = \App\Models\PlatformSetting::values();
+            $msg = "Subscription expired on {$h->subscription_expires_at->toDateString()}.";
+            if ($open->isNotEmpty()) {
+                $msg .= ' Pending: '.$open->map(fn ($i) => "{$i->invoice_no} Rs ".number_format($i->balance))->join(', ').'.';
+            }
+            $msg .= ' Please pay '.$pay['company_name'].($pay['phone'] ? " ({$pay['phone']})" : '').' to renew.';
+            throw ValidationException::withMessages(['email' => $msg]);
         }
 
         $token = $user->createToken('web')->plainTextToken;

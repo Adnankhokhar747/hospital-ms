@@ -43,6 +43,12 @@ import HrSetup from './pages/hrm/HrSetup'
 import HrReports from './pages/hrm/HrReports'
 import Expenses from './pages/finance/Expenses'
 import ProfitLoss from './pages/finance/ProfitLoss'
+import Billing from './pages/platform/Billing'
+import Plans from './pages/platform/Plans'
+import PlatformSettingsPage from './pages/platform/Settings'
+import Subscription from './pages/hospital/Subscription'
+import Assets from './pages/assets/Assets'
+import AssetDetail from './pages/assets/AssetDetail'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
@@ -64,6 +70,9 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <PlatformDashboard /> },
       { path: 'hospitals', element: <Hospitals /> },
+      { path: 'billing', element: <Billing /> },
+      { path: 'plans', element: <Plans /> },
+      { path: 'settings', element: <PlatformSettingsPage /> },
     ],
   },
   { path: '/app/queue-board', element: <QueueBoard /> },
@@ -110,6 +119,9 @@ const router = createBrowserRouter([
       { path: 'hrm/reports', element: <HrReports /> },
       { path: 'finance/expenses', element: <Expenses /> },
       { path: 'finance/profit-loss', element: <ProfitLoss /> },
+      { path: 'assets', element: <Assets /> },
+      { path: 'assets/:id', element: <AssetDetail /> },
+      { path: 'subscription', element: <Subscription /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
