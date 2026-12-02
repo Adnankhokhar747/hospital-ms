@@ -33,10 +33,16 @@ use App\Http\Controllers\Hospital\PrescriptionController;
 use App\Http\Controllers\Hospital\SettingsController;
 use App\Http\Controllers\Ipd\IpdController;
 use App\Http\Controllers\Panel\PanelController;
+use App\Http\Controllers\LicenseController;
 use App\Http\Controllers\PublicReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+// offline (LAN) installs: license status, first-run activation, renewal (no login — only signed keys are accepted)
+Route::get('license/status', [LicenseController::class, 'status']);
+Route::post('license/activate', [LicenseController::class, 'activate'])->middleware('throttle:10,1');
+Route::post('license/renew', [LicenseController::class, 'renew'])->middleware('throttle:10,1');
 
 // patient opens his lab report from the QR code (no login; secret token in the link)
 Route::get('public/lab-report/{token}', [PublicReportController::class, 'lab'])->middleware('throttle:30,1');
@@ -59,6 +65,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('hospitals/{hospital}/status', [HospitalController::class, 'setStatus']);
         Route::post('hospitals/{hospital}/reset-admin-password', [HospitalController::class, 'resetAdminPassword']);
         Route::delete('hospitals/{hospital}', [HospitalController::class, 'destroy']);
+        Route::post('hospitals/{hospital}/offline-license', [HospitalController::class, 'offlineLicense']);
 
         // billing: plans, invoices, payments, subscription expiry
         Route::get('billing/summary', [BillingController::class, 'summary']);

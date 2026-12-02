@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, Pencil, Plus, Power } from 'lucide-react'
+import { Copy, Download, FileText, KeyRound, Pencil, Plus, Power } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Alert, Badge, Empty, Field, Modal, PageHeader, UsageBar } from '../../components/ui'
@@ -23,6 +23,7 @@ export default function Hospitals() {
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<Hospital | null>(null)
   const [open, setOpen] = useState(false)
+  const [licenseFor, setLicenseFor] = useState<Hospital | null>(null)
 
   const meta = useQuery({ queryKey: ['platform-meta'], queryFn: () => api.get<Meta>('/platform/meta').then((r) => r.data) })
   const list = useQuery({
@@ -95,12 +96,16 @@ export default function Hospitals() {
               </button>
               <Link className="btn-light btn" to={`/platform/billing?hospital=${h.id}&status=`}><FileText size={15} /> Invoices</Link>
               <Link className="btn-light btn" to={`/platform/billing?hospital=${h.id}&new=1`}><Plus size={15} /> Invoice</Link>
+              <button className="btn-light btn" onClick={() => setLicenseFor(h)} title="Key for running this hospital on its own computer (offline / LAN)">
+                <KeyRound size={15} /> Offline license
+              </button>
             </div>
           </div>
         ))}
       </div>
       {list.data?.length === 0 && <div className="card"><Empty>No hospitals yet. Click “Add Hospital”.</Empty></div>}
 
+      {licenseFor && <OfflineLicenseModal hospital={licenseFor} onClose={() => setLicenseFor(null)} />}
       {open && (
         <HospitalForm
           hospital={editing}
@@ -258,6 +263,64 @@ function HospitalForm({ hospital, modules, plans, onClose, onSaved }: {
           <div className="flex gap-2">
             <input className="input" placeholder="New password (min 8)" value={resetPwd} onChange={(e) => setResetPwd(e.target.value)} />
             <button className="btn-light btn" disabled={resetPwd.length < 8 || reset.isPending} onClick={() => reset.mutate()}>Reset</button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+/**
+ * Signed key for an offline (LAN) install. It carries the hospital's current modules and limits,
+ * so edit those first. Install ID (from the hospital's activation screen) locks the key to one PC.
+ */
+function OfflineLicenseModal({ hospital, onClose }: { hospital: Hospital; onClose: () => void }) {
+  const nextYear = () => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toLocaleDateString('en-CA') }
+  const [expires, setExpires] = useState(hospital.subscription_expires_at && hospital.subscription_expires_at > new Date().toLocaleDateString('en-CA') ? hospital.subscription_expires_at : nextYear())
+  const [installId, setInstallId] = useState('')
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const make = useMutation({
+    mutationFn: () => api.post<{ license: string; file_name: string; expires: string }>(`/platform/hospitals/${hospital.id}/offline-license`,
+      { expires, install_id: installId.trim() || null }).then((r) => r.data),
+    onError: (e) => setError(errorMessage(e)),
+  })
+  const download = () => {
+    if (!make.data) return
+    const url = URL.createObjectURL(new Blob([make.data.license], { type: 'text/plain' }))
+    const a = document.createElement('a'); a.href = url; a.download = make.data.file_name; a.click(); URL.revokeObjectURL(url)
+  }
+  const submit = (e: FormEvent) => { e.preventDefault(); setError(''); setCopied(false); make.mutate() }
+
+  return (
+    <Modal open title={`Offline license — ${hospital.name}`} onClose={onClose} wide>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="text-sm text-slate-600">
+          For a hospital that runs the system on its own computer without internet. The key carries the modules and limits set
+          on this hospital now ({hospital.modules.length} modules) — change them with “Edit” first if needed.
+        </p>
+        <Alert>{error}</Alert>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Valid till"><input type="date" className="input" value={expires} onChange={(e) => setExpires(e.target.value)} required /></Field>
+          <Field label="Install ID (recommended)">
+            <input className="input font-mono uppercase" value={installId} onChange={(e) => setInstallId(e.target.value)} placeholder="ABCD-1234-EFGH-5678" />
+          </Field>
+        </div>
+        <p className="text-xs text-slate-500">The hospital sees its Install ID on the activation / License screen. With it the key works only on that server PC; without it, on any computer.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn-light btn" onClick={onClose}>Close</button>
+          <button className="btn-primary btn" disabled={make.isPending}><KeyRound size={15} /> {make.isPending ? 'Signing…' : 'Make license key'}</button>
+        </div>
+      </form>
+      {make.data && (
+        <div className="mt-4 space-y-2 border-t border-slate-200 pt-4">
+          <Alert tone="success">Key made, valid till {make.data.expires}. Send the file (or the text) to the hospital.</Alert>
+          <textarea className="input h-28 font-mono text-[11px]" readOnly value={make.data.license} onFocus={(e) => e.target.select()} />
+          <div className="flex gap-2">
+            <button type="button" className="btn-primary btn" onClick={download}><Download size={15} /> Download {make.data.file_name}</button>
+            <button type="button" className="btn-light btn" onClick={() => { navigator.clipboard?.writeText(make.data!.license).then(() => setCopied(true), () => {}) }}>
+              <Copy size={15} /> {copied ? 'Copied' : 'Copy'}
+            </button>
           </div>
         </div>
       )}

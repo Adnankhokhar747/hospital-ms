@@ -147,6 +147,17 @@ function ExpiryBanner() {
   const { user } = useAuth()
   const exp = user?.hospital?.subscription_expires_at
   if (!exp || !user || !['hospital_admin', 'accountant'].includes(user.role)) return null
+  if (user.mode === 'offline') {
+    const l = user.license
+    if (!l || (l.status === 'valid' && (l.days_left ?? 99) > 15)) return null
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 print:hidden">
+        <AlertTriangle size={16} />
+        <span>{l.status === 'valid' ? `License ends in ${l.days_left} day${l.days_left === 1 ? '' : 's'} (${exp}).` : l.message} Ask your software provider for a new key.</span>
+        <NavLink to="/app/license" className="ml-auto font-medium underline">License</NavLink>
+      </div>
+    )
+  }
   const days = Math.round((new Date(exp + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000)
   if (days > 15) return null
   return (
@@ -257,7 +268,11 @@ export function HospitalLayout() {
     { to: '/app/settings', label: 'Hospital Settings', icon: Settings2 },
     { to: '/app/activity', label: 'Activity Log', icon: ScrollText },
   )
-  if (role === ADMIN || role === 'accountant') admin.push({ to: '/app/subscription', label: 'Subscription', icon: CreditCard })
+  if (role === ADMIN || role === 'accountant') {
+    admin.push(user?.mode === 'offline'
+      ? { to: '/app/license', label: 'License', icon: KeyRound }
+      : { to: '/app/subscription', label: 'Subscription', icon: CreditCard })
+  }
   if (admin.length === 1) entries.push(admin[0])
   else if (admin.length) entries.push({ key: 'admin', label: 'Administration', icon: ShieldCheck, links: admin })
 

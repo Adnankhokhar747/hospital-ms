@@ -86,6 +86,21 @@ class HospitalController extends Controller
         return response()->json($this->present($hospital), 201);
     }
 
+    /** Signed key for running this hospital on its own computer (offline / LAN install). */
+    public function offlineLicense(Request $request, Hospital $hospital, \App\Services\LicenseService $license)
+    {
+        $data = $request->validate([
+            'expires' => ['required', 'date', 'after:today'],
+            'install_id' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{4}(-[A-Za-z0-9]{4}){3}$/'],
+        ], ['install_id.regex' => 'Install ID looks like ABCD-1234-EFGH-5678 (shown on the offline activation screen).']);
+        $key = $license->issue($hospital, $data['expires'], $data['install_id'] ?? null);
+        AuditLog::record('hospital.offline_license', $hospital, ['expires' => $data['expires'], 'install_id' => $data['install_id'] ?? null,
+            'modules' => $hospital->modules]);
+
+        return ['license' => $key, 'expires' => $data['expires'], 'install_id' => $data['install_id'] ?? null,
+            'file_name' => 'HMS-'.$hospital->code.'-license-'.$data['expires'].'.key'];
+    }
+
     public function update(Request $request, Hospital $hospital)
     {
         $data = $this->validated($request, $hospital);

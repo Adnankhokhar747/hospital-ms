@@ -10,7 +10,12 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Daily database backup (needs the scheduler: `* * * * * php artisan schedule:run` in cron)
-Schedule::command('hms:backup')->dailyAt('02:00')->withoutOverlapping();
+if (config('hms.mode') === 'offline') {
+    // a clinic PC is often off at night: every hour, back up if the last backup is older than 12 hours
+    Schedule::command('hms:backup --if-older=12 --keep=30')->hourly()->withoutOverlapping();
+} else {
+    Schedule::command('hms:backup')->dailyAt('02:00')->withoutOverlapping();
+}
 
 // Renewal invoices for hospitals whose subscription ends within the reminder window (platform setting)
 Artisan::command('hms:billing', function (BillingService $billing) {

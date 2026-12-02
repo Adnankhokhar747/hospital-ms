@@ -1,9 +1,10 @@
 import { Activity } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Alert } from '../components/ui'
 import { errorMessage } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { usableLicense, useLicenseStatus } from '../lib/license'
 
 export default function Login() {
   const { user, login } = useAuth()
@@ -18,7 +19,11 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const lic = useLicenseStatus().data
+  const offline = lic?.mode === 'offline' ? lic : null
 
+  // offline install that was never activated: first-run screen
+  if (offline && !offline.activated) return <Navigate to="/activate" replace />
   if (user) return <Navigate to={user.is_super_admin ? '/platform' : '/app'} replace />
 
   async function submit(e: FormEvent) {
@@ -42,6 +47,11 @@ export default function Login() {
           <Activity /> Hospital Management
         </div>
         <Alert>{error}</Alert>
+        {offline && params.get('activated') && <Alert tone="success">Activated. Log in with the admin email and password you just made.</Alert>}
+        {offline && !usableLicense(offline.status) && (
+          <Alert>{offline.message} <Link to="/activate" className="font-semibold underline">Enter license key</Link></Alert>
+        )}
+        {offline?.status === 'grace' && <Alert tone="info">{offline.message}</Alert>}
         {!error && idle && <Alert tone="info">You were logged out automatically because the screen was not used for a while. Please sign in again.</Alert>}
         <label className="mb-3 block">
           <span className="label">Email</span>

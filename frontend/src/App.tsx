@@ -52,6 +52,8 @@ const Subscription = lazy(() => import('./pages/hospital/Subscription'))
 const Assets = lazy(() => import('./pages/assets/Assets'))
 const AssetDetail = lazy(() => import('./pages/assets/AssetDetail'))
 const PublicReport = lazy(() => import('./pages/PublicReport'))
+const Activate = lazy(() => import('./pages/Activate'))
+const LicensePage = lazy(() => import('./pages/hospital/LicensePage'))
 const Consultation = lazy(() => import('./pages/hospital/Consultation'))
 const Prescriptions = lazy(() => import('./pages/pharmacy/Prescriptions'))
 const Admissions = lazy(() => import('./pages/ipd/Admissions'))
@@ -85,6 +87,7 @@ const router = createBrowserRouter([
   { path: '/', element: <Home /> },
   { path: '/login', element: <Login /> },
   { path: '/report/:token', element: page(PublicReport) },
+  { path: '/activate', element: page(Activate) },
   {
     path: '/platform',
     element: <PlatformLayout />,
@@ -154,6 +157,7 @@ const router = createBrowserRouter([
       { path: 'panels/:id', element: page(PanelDetail) },
       { path: 'settings', element: page(HospitalSettings) },
       { path: 'activity', element: page(ActivityLog) },
+      { path: 'license', element: page(LicensePage) },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

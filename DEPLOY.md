@@ -83,13 +83,57 @@ Backs up, pulls, installs, migrates, rebuilds the frontend and refreshes caches.
 2. Hospital admin logs in → adds doctors, users (reception, lab, pharmacist, accountant, HR), loads the lab test
    catalog, HR setup and expense categories, adds medicines / suppliers and an opening purchase.
 
-## Windows / local network (single PC as server)
+## Offline / LAN install (hospital's own computer, no internet)
 
-For a hospital running on its own LAN without a VPS: install Laragon (or XAMPP) with PHP 8.4 + MySQL, put the
-project in `C:\laragon\www\hospital-ms`, enable `extension=pdo_mysql` in php.ini, follow steps 3 (with
-`DB_CONNECTION=mysql`), then point an Nginx/Apache vhost like `deploy/nginx.conf` at `frontend/dist` and
-`backend/public`. Other PCs open `http://<server-ip>/`. Schedule `php artisan schedule:run` every minute with
-Windows Task Scheduler for backups.
+A ready Windows package: PHP 8.4 + nginx + the app, installed to `C:\HMS`, started with Windows,
+SQLite database in `C:\HMS\data`. What the hospital may use comes from a **license key**.
+
+### Provider side (once)
+
+1. On the platform (cloud) server: `php artisan hms:license-keys`
+   - `storage/app/private/license/private.pem` = signing key. **Secret — back it up** (without it no new
+     license can be made; anyone with it can make licenses). It is git-ignored and never put in the package.
+   - `resources/license/public.pem` = checking key. Commit it; every package carries it.
+   - The keys in this repo were made on the developer PC on 2026-12-02. Copy that `private.pem` to the
+     platform server (same path) or run the command there and rebuild the package.
+2. Build the package on a Windows PC with PHP 8.4 NTS x64, Node, Composer:
+   `powershell -ExecutionPolicy Bypass -File deploy\offline\build.ps1`
+   → `dist-offline\HMS-Offline-<date>.zip` (≈ 135 MB unzipped; nginx is downloaded once into `deploy\offline\cache`).
+
+### At the hospital
+
+1. Unzip, run **Install HMS.bat** (admin). Port 80, or 8080 if 80 is busy (`install.ps1 -Port 8090` to choose).
+   It registers the "HMS Server" start-up task (SYSTEM), opens the firewall port, puts an icon on the desktop
+   and opens `/activate`.
+2. The page shows the **Install ID**. On the platform: Hospitals → **Offline license** → valid till + Install ID →
+   download the `.key` file and send it. The key carries the hospital's current modules and limits.
+3. Paste / load the key, create the admin login → Activate (standard lab tests, HR, expense and asset lists are added).
+4. Other PCs open `http://<server-ip>` (installer prints it). Give the server a fixed IP in the router.
+
+### License rules
+
+- Signed with RSA-SHA256; the install can check a key but not make one. Editing the database does not help:
+  modules, limits and expiry are copied back from the key on every request.
+- Install ID locks the key to one PC (recommended). Without it the key works on any computer.
+- After expiry: 7 grace days with a warning, then login stops. Renewal: Administration → License, or the
+  "Enter license key" link on the login page (works without login), or `php artisan hms:license <file>`.
+  A renewal key must be for the same hospital code and not expire earlier than the installed one.
+- Moving the PC date back more than 2 days locks the system ("wrong PC date") until the date is fixed.
+- The platform panel and super admin login are off in offline mode.
+
+### Running
+
+- `C:\HMS\HMS-Server.ps1` (watchdog) keeps nginx + 4 PHP FastCGI workers alive and runs the scheduler every
+  minute. Logs: `C:\HMS\data\logs`.
+- Backups: every hour it backs up if the last backup is older than 12 hours (keeps 30) in `C:\HMS\data\backups`;
+  `BACKUP_COPY_TO='D:\HMS-Backup'` in `C:\HMS\app\.env` adds a second copy. **Backup now.bat**, **Restore backup.bat**.
+- **Stop HMS.bat** / **Start HMS.bat**, **Uninstall HMS.bat** (keeps `data\`).
+- Upgrade: run the new package's Install HMS.bat. `data\`, `app\.env` and `app\storage` are kept; the database
+  is copied to `data\backups\hms-before-upgrade-*.sqlite`, then migrated.
+- Tested: fresh install, activation, login, renewal, wrong-hospital / wrong-PC keys, upgrade, backup, stop/start
+  (in a folder without the start-up task). The start-up task, firewall rule and desktop icon need admin rights
+  and should be checked on the first real install.
+- Not available offline: the QR lab report outside the hospital WiFi, SMS / WhatsApp, platform billing.
 
 ## Security checklist
 

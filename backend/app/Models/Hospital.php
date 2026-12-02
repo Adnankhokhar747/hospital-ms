@@ -94,6 +94,9 @@ class Hospital extends Model
         if ($this->status !== 'active') {
             return false;
         }
+        if (\App\Services\LicenseService::offline()) {
+            return app(\App\Services\LicenseService::class)->usable();
+        }
 
         return ! $this->subscription_expires_at || ! $this->subscription_expires_at->endOfDay()->isPast();
     }

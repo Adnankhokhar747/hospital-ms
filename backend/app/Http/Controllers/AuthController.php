@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\LicenseService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -27,6 +28,18 @@ class AuthController extends Controller
         }
         if (! $user->is_active) {
             throw ValidationException::withMessages(['email' => 'Your account is disabled.']);
+        }
+        if (LicenseService::offline()) {
+            $license = app(LicenseService::class);
+            if (! $user->hospital) {
+                throw ValidationException::withMessages(['email' => 'The platform panel is not available on an offline installation.']);
+            }
+            $license->sync($user->hospital);
+            $state = $license->status();
+            if (! in_array($state['status'], ['valid', 'grace'], true)) {
+                throw ValidationException::withMessages(['email' => $state['message']]);
+            }
+            $user->hospital->refresh();
         }
         if ($user->hospital && ! $user->hospital->isActive()) {
             $h = $user->hospital;
@@ -86,6 +99,8 @@ class AuthController extends Controller
             'email' => $user->email,
             'role' => $user->role,
             'is_super_admin' => $user->isSuperAdmin(),
+            'mode' => config('hms.mode'),
+            'license' => LicenseService::offline() ? collect(app(LicenseService::class)->status())->only(['status', 'days_left', 'message'])->all() : null,
             'modules' => $user->allowedModules(),
             'hospital' => $user->hospital ? [
                 'id' => $user->hospital->id,

@@ -11,7 +11,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // one instance per request so the license file is read and verified once
+        $this->app->singleton(\App\Services\LicenseService::class);
     }
 
     /**

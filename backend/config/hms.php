@@ -2,6 +2,31 @@
 
 return [
     /*
+    | cloud   = one server for many hospitals, run by the platform super admin (default).
+    | offline = installed on a hospital's own computer (LAN, no internet); modules, limits and
+    |           expiry come from a signed license key (see App\Services\LicenseService).
+    */
+    'mode' => env('HMS_MODE', 'cloud'),
+
+    // offline installs keep the license, install id and backups here (outside the app folder, survives upgrades)
+    'data_path' => env('HMS_DATA_PATH'),
+
+    // backups (hms:backup): folder, and an optional second copy (USB / other drive)
+    'backup' => [
+        'path' => env('BACKUP_PATH'),
+        'copy_to' => env('BACKUP_COPY_TO'),
+    ],
+
+    'license' => [
+        // checks keys; ships with every install
+        'public_key' => resource_path('license/public.pem'),
+        // signs keys; only on the provider's (platform) server. NEVER copy it into an offline package.
+        'private_key' => env('HMS_LICENSE_PRIVATE_KEY', storage_path('app/private/license/private.pem')),
+        // days an expired offline install keeps working (with a warning) before it locks
+        'grace_days' => 7,
+    ],
+
+    /*
     | Modules the platform super admin can switch on/off per hospital.
     | key => label. Frontend menu and API middleware both use these keys.
     */

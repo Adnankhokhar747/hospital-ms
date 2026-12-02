@@ -34,6 +34,9 @@ export type AuthUser = {
   role: string
   is_super_admin: boolean
   modules: string[]
+  /** cloud = platform server; offline = hospital's own computer with a license key */
+  mode?: 'cloud' | 'offline'
+  license?: { status: 'valid' | 'grace' | 'expired' | 'missing' | 'clock'; days_left: number | null; message: string | null } | null
   hospital: {
     id: number; name: string; code: string; phone: string | null; address: string | null; subscription_expires_at: string | null
     settings?: HospitalSettings
