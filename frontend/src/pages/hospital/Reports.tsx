@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Empty, PageHeader, Stat } from '../../components/ui'
 import { api, money, today } from '../../lib/api'
+import { downloadCsv } from '../../lib/csv'
 
 const reports = [
   { key: 'daily-cash', label: 'Daily cash / collection' },
@@ -13,16 +14,6 @@ const reports = [
 ] as const
 type Key = (typeof reports)[number]['key']
 
-/** Simple CSV download (opens in Excel). */
-function downloadCsv(name: string, header: string[], rows: (string | number | null | undefined)[][]) {
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const csv = [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n')
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }))
-  a.download = `${name}.csv`
-  a.click()
-  URL.revokeObjectURL(a.href)
-}
 
 export default function Reports() {
   const [active, setActive] = useState<Key>('daily-cash')
@@ -57,6 +48,7 @@ export default function Reports() {
 
 type Cash = {
   received: number; refunded: number; net: number
+  doctor_payouts: number; doctor_payouts_cash: number; cash_in_hand: number
   by_method: Record<string, number>; by_user: Record<string, number>; by_module: Record<string, number>
   entries: { id: number; entry_date: string; entry_type: string; description: string; debit: string; credit: string; payment_method: string | null; reference_no: string | null; patient: { id: number; mr_no: string; name: string }; creator: { name: string } | null }[]
 }
@@ -75,10 +67,12 @@ function DailyCash({ from, to }: { from: string; to: string }) {
   )
   return (
     <>
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat label="Received" value={money(data.received)} />
         <Stat label="Refunded" value={money(data.refunded)} />
-        <Stat label="Net cash" value={money(data.net)} />
+        <Stat label="Net collection" value={money(data.net)} />
+        <Stat label="Doctor payouts" value={money(data.doctor_payouts)} hint={`${money(data.doctor_payouts_cash)} in cash`} />
+        <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Cash received − refunds − cash payouts" />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <Breakdown title="By payment method" obj={data.by_method} />

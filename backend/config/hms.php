@@ -28,7 +28,7 @@ return [
     // Which modules each role may use (hospital_admin gets all enabled modules).
     'role_modules' => [
         'receptionist' => ['opd', 'reports'],
-        'doctor' => ['opd'],
+        'doctor' => ['opd', 'doctor_share'], // doctor sees only his own earnings
         'lab' => ['laboratory'],
         'pharmacist' => ['pharmacy'],
         'accountant' => ['opd', 'doctor_share', 'reports'],

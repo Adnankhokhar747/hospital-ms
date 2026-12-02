@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Hospital;
 
 use App\Http\Controllers\Controller;
-use App\Models\Doctor;
+use App\Models\DoctorPayout;
 use App\Models\LedgerEntry;
 use App\Models\Patient;
 use App\Models\Visit;
@@ -58,7 +58,22 @@ class ReportController extends Controller
             ->orderBy('entry_date')->orderBy('id')
             ->get();
 
-        return $this->cashFor($from, $to) + [
+        // Cash going out to doctors (Phase 2) so the cash closing matches the drawer.
+        $payouts = DoctorPayout::with('doctor:id,name', 'creator:id,name')
+            ->where('type', 'payout')
+            ->whereBetween('payout_date', [$from, $to])
+            ->orderBy('payout_date')->orderBy('id')
+            ->get();
+        $cash = $this->cashFor($from, $to);
+        $paidOut = round((float) $payouts->sum('amount'), 2);
+        $paidOutCash = round((float) $payouts->where('payment_method', 'cash')->sum('amount'), 2);
+        $cashIn = round((float) $entries->filter(fn ($e) => ($e->payment_method ?: 'cash') === 'cash')->sum(fn ($e) => (float) $e->credit - (float) $e->debit), 2);
+
+        return $cash + [
+            'doctor_payouts' => $paidOut,
+            'doctor_payouts_cash' => $paidOutCash,
+            'cash_in_hand' => round($cashIn - $paidOutCash, 2),
+            'payouts' => $payouts,
             'from' => $from,
             'to' => $to,
             'by_method' => $entries->groupBy(fn ($e) => $e->payment_method ?: 'cash')

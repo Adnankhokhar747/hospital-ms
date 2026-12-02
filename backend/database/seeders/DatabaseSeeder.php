@@ -50,6 +50,15 @@ class DatabaseSeeder extends Seeder
                 $d + ['type' => 'internal', 'opd_share_type' => 'percent', 'referral_share_type' => 'percent', 'referral_share_value' => 5]
             );
         }
+        User::updateOrCreate(['email' => 'accounts@demo.test'], [
+            'hospital_id' => $hospital->id, 'name' => 'Accountant', 'password' => 'demo12345', 'role' => 'accountant',
+        ]);
+        // Doctor login linked to Dr. Ahmed: sees his own queue and "My Earnings"
+        $docUser = User::updateOrCreate(['email' => 'ahmed@demo.test'], [
+            'hospital_id' => $hospital->id, 'name' => 'Dr. Ahmed Khan', 'password' => 'demo12345', 'role' => 'doctor',
+        ]);
+        Doctor::withoutGlobalScopes()->where('hospital_id', $hospital->id)->where('name', 'Dr. Ahmed Khan')->update(['user_id' => $docUser->id]);
+
         Doctor::withoutGlobalScopes()->updateOrCreate(
             ['hospital_id' => $hospital->id, 'name' => 'Dr. Bilal (Outside Clinic)'],
             ['type' => 'external', 'specialization' => 'GP', 'referral_share_type' => 'percent', 'referral_share_value' => 10]

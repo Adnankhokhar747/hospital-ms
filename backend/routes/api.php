@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Hospital\DoctorController;
+use App\Http\Controllers\Hospital\DoctorShareController;
 use App\Http\Controllers\Hospital\PatientController;
 use App\Http\Controllers\Hospital\ReportController;
 use App\Http\Controllers\Hospital\UserController;
@@ -67,6 +68,21 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('visits', [VisitController::class, 'store']);
             Route::get('visits/{visit}', [VisitController::class, 'show']);
             Route::patch('visits/{visit}/status', [VisitController::class, 'updateStatus']);
+        });
+
+        Route::prefix('doctor-share')->middleware('module:doctor_share')->group(function () {
+            Route::get('me', [DoctorShareController::class, 'me'])->middleware('role:doctor');
+            // statement/earnings: admin & accountant for any doctor, doctor login for himself (checked in controller)
+            Route::get('doctors/{doctor}/statement', [DoctorShareController::class, 'statement']);
+            Route::get('doctors/{doctor}/earnings', [DoctorShareController::class, 'earnings']);
+
+            Route::middleware('role:hospital_admin,accountant')->group(function () {
+                Route::get('summary', [DoctorShareController::class, 'summary']);
+                Route::get('payouts', [DoctorShareController::class, 'payouts']);
+                Route::post('payouts', [DoctorShareController::class, 'storePayout']);
+                Route::get('payouts/{payout}', [DoctorShareController::class, 'showPayout']);
+            });
+            Route::delete('payouts/{payout}', [DoctorShareController::class, 'destroyPayout'])->middleware('role:hospital_admin');
         });
 
         Route::prefix('reports')->middleware('module:reports')->group(function () {

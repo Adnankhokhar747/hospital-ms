@@ -46,6 +46,7 @@ export type Doctor = {
   referral_share_value: string
   daily_token_limit: number | null
   is_active: boolean
+  user_id: number | null
   today_tokens?: number
 }
 

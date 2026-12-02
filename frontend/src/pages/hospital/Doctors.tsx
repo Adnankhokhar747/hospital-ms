@@ -9,7 +9,7 @@ import type { Doctor } from '../../lib/types'
 const blank = {
   name: '', specialization: '', qualification: '', phone: '', room_no: '', type: 'internal',
   consultation_fee: '', followup_fee: '', followup_days: '', opd_share_type: 'percent', opd_share_value: '',
-  referral_share_type: 'percent', referral_share_value: '', daily_token_limit: '', is_active: true,
+  referral_share_type: 'percent', referral_share_value: '', daily_token_limit: '', is_active: true, user_id: '',
 }
 type Form = typeof blank
 
@@ -92,6 +92,11 @@ function DoctorForm({ doctor, defaultType, onClose, onSaved }: { doctor: Doctor 
   const [error, setError] = useState('')
   const set = (k: keyof Form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }))
   const internal = form.type === 'internal'
+  const doctorUsers = useQuery({
+    queryKey: ['users'],
+    queryFn: () => api.get<{ id: number; name: string; email: string; role: string }[]>('/users').then((r) => r.data),
+    select: (users) => users.filter((u) => u.role === 'doctor'),
+  })
 
   const save = useMutation({
     mutationFn: () => {
@@ -123,6 +128,15 @@ function DoctorForm({ doctor, defaultType, onClose, onSaved }: { doctor: Doctor 
           <Field label="Specialization"><input className="input" value={form.specialization} onChange={(e) => set('specialization', e.target.value)} /></Field>
           <Field label="Qualification"><input className="input" value={form.qualification} onChange={(e) => set('qualification', e.target.value)} /></Field>
           <Field label="Phone"><input className="input" value={form.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+          <Field label="Login user (doctor sees own queue & earnings)" className="sm:col-span-2">
+            <select className="input" value={form.user_id} onChange={(e) => set('user_id', e.target.value)}>
+              <option value="">— not linked —</option>
+              {doctorUsers.data?.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+            </select>
+            {doctorUsers.isSuccess && doctorUsers.data.length === 0 && (
+              <span className="mt-1 block text-xs text-slate-500">Create a user with role “Doctor” in Users & Roles first.</span>
+            )}
+          </Field>
         </div>
 
         {internal && (

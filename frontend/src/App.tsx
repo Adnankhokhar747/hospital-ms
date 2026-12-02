@@ -14,6 +14,9 @@ import PatientDetail from './pages/hospital/PatientDetail'
 import Doctors from './pages/hospital/Doctors'
 import Users from './pages/hospital/Users'
 import Reports from './pages/hospital/Reports'
+import DoctorShare from './pages/hospital/DoctorShare'
+import DoctorStatement from './pages/hospital/DoctorStatement'
+import MyEarnings from './pages/hospital/MyEarnings'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
@@ -50,6 +53,9 @@ const router = createBrowserRouter([
       { path: 'doctors', element: <Doctors /> },
       { path: 'users', element: <Users /> },
       { path: 'reports', element: <Reports /> },
+      { path: 'doctor-share', element: <DoctorShare /> },
+      { path: 'doctor-share/:id', element: <DoctorStatement /> },
+      { path: 'my-earnings', element: <MyEarnings /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

@@ -28,6 +28,8 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
 | Platform super admin | admin@platform.test | admin12345 |
 | Demo hospital admin | admin@demo.test | demo12345 |
 | Demo receptionist | reception@demo.test | demo12345 |
+| Demo accountant | accounts@demo.test | demo12345 |
+| Demo doctor (Dr. Ahmed) | ahmed@demo.test | demo12345 |
 
 ## How multi-hospital works
 
@@ -47,7 +49,11 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
   share %, referral %), patients (auto MR #), doctor-wise daily tokens, 80mm token slip, TV queue
   screen, patient ledger + payments with reference #, cancel/refund, reports (daily cash by
   method/user, doctor-wise OPD & share, referral commission, dues), CSV export.
-- [ ] **Phase 2** – Doctor payouts & doctor ledger (pay share, payable balance), referral payouts
+- [x] **Phase 2** – Doctor payouts (module `doctor_share`): payable summary per doctor (opening, OPD share,
+  referral commission, bonus, deduction, paid, closing), pay / bonus / deduction with voucher # (`DP-YYMM-0001`)
+  and printable voucher, over-payment only as explicit advance, doctor statement with running balance,
+  patient-wise earning, CSV export, doctor login "My Earnings" (own account only), doctor payouts in daily
+  cash closing. Earnings are read from visits, so cancelling a token automatically reverses the share.
 - [ ] **Phase 3** – Laboratory (tests, panels, ranges, sample → result → verified report print)
 - [ ] **Phase 4** – Medical store (medicines, batches/expiry, purchases, suppliers, POS, returns)
 - [ ] **Phase 5** – HRM (employees, attendance, leaves, payroll, salary slips) – counts toward employee limit
