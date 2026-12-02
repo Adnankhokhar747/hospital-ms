@@ -1,10 +1,14 @@
 # Builds the offline (LAN) package on the developer PC:
-#   dist-offline\HMS-Offline\  (ready folder)  and  dist-offline\HMS-Offline-<date>.zip
+#   dist-offline\HMS-Offline\  (ready folder),  dist-offline\HMS-Offline-<date>.zip
+#   and dist-offline\HMS-Setup-<version>.exe (Windows installer; needs Inno Setup 6:
+#   winget install JRSoftware.InnoSetup)
 # Needs: node/npm, PHP 8.4 (NTS x64) in PATH, composer, internet once (nginx download, cached).
-#   powershell -ExecutionPolicy Bypass -File deploy\offline\build.ps1 [-NoZip]
+#   powershell -ExecutionPolicy Bypass -File deploy\offline\build.ps1 [-Version 1.1.0] [-NoZip] [-NoExe]
 param(
     [string]$NginxVersion = '1.26.3',
+    [string]$Version = '1.1.0',
     [switch]$NoZip,
+    [switch]$NoExe,
     [switch]$SkipFrontend
 )
 
@@ -102,7 +106,7 @@ Get-ChildItem $Pkg -File | Where-Object { $_.Extension -in '.bat', '.ps1', '.txt
     [IO.File]::WriteAllText($_.FullName, $t, (New-Object System.Text.UTF8Encoding($false)))
 }
 $rev = (& git -C $Repo rev-parse --short HEAD 2>$null)
-Set-Content (Join-Path $Pkg 'VERSION.txt') ("HMS offline build " + (Get-Date -Format 'yyyy-MM-dd HH:mm') + "  commit $rev")
+Set-Content (Join-Path $Pkg 'VERSION.txt') ("HMS offline $Version  built " + (Get-Date -Format 'yyyy-MM-dd HH:mm') + "  commit $rev")
 
 $size = (Get-ChildItem $Pkg -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
 Write-Host ("Package folder: {0} ({1:N0} MB)" -f $Pkg, $size) -ForegroundColor Green
@@ -114,4 +118,23 @@ if (-not $NoZip) {
     if (Test-Path $z) { Remove-Item $z -Force }
     Compress-Archive -Path (Join-Path $Pkg '*') -DestinationPath $z -CompressionLevel Optimal
     Write-Host ("Zip: {0} ({1:N0} MB)" -f $z, ((Get-Item $z).Length / 1MB)) -ForegroundColor Green
+}
+
+# ---- 8. Setup.exe (Inno Setup)
+if (-not $NoExe) {
+    $iscc = @(
+        (Get-Command iscc -ErrorAction SilentlyContinue).Source,
+        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+        "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if (-not $iscc) {
+        Write-Host 'Inno Setup not found - Setup.exe skipped (winget install JRSoftware.InnoSetup).' -ForegroundColor Yellow
+    } else {
+        Step "Building HMS-Setup-$Version.exe"
+        & $iscc /Q "/DSourceDir=$Pkg" "/DOutputDir=$Out" "/DAppVersion=$Version" (Join-Path $Here 'installer\hms.iss')
+        if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+        $exe = Join-Path $Out "HMS-Setup-$Version.exe"
+        Write-Host ("Setup: {0} ({1:N0} MB)" -f $exe, ((Get-Item $exe).Length / 1MB)) -ForegroundColor Green
+    }
 }

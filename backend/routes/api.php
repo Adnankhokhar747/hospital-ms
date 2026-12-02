@@ -39,19 +39,20 @@ use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\Platform\InquiryController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1,login');
 
 // public website: company details + plans, "request a demo" form
-Route::get('public/site', [PublicSiteController::class, 'site'])->middleware('throttle:60,1');
-Route::post('public/inquiries', [PublicSiteController::class, 'inquiry'])->middleware('throttle:3,1');
+// (each throttle has its own prefix: without one Laravel shares a single counter per IP across routes)
+Route::get('public/site', [PublicSiteController::class, 'site'])->middleware('throttle:60,1,site');
+Route::post('public/inquiries', [PublicSiteController::class, 'inquiry'])->middleware('throttle:3,1,inquiry');
 
 // offline (LAN) installs: license status, first-run activation, renewal (no login — only signed keys are accepted)
 Route::get('license/status', [LicenseController::class, 'status']);
-Route::post('license/activate', [LicenseController::class, 'activate'])->middleware('throttle:10,1');
-Route::post('license/renew', [LicenseController::class, 'renew'])->middleware('throttle:10,1');
+Route::post('license/activate', [LicenseController::class, 'activate'])->middleware('throttle:10,1,license');
+Route::post('license/renew', [LicenseController::class, 'renew'])->middleware('throttle:10,1,license');
 
 // patient opens his lab report from the QR code (no login; secret token in the link)
-Route::get('public/lab-report/{token}', [PublicReportController::class, 'lab'])->middleware('throttle:30,1');
+Route::get('public/lab-report/{token}', [PublicReportController::class, 'lab'])->middleware('throttle:30,1,report');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('auth/me', [AuthController::class, 'me']);

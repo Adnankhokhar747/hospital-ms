@@ -7,7 +7,8 @@
 param(
     [string]$Target = 'C:\HMS',
     [int]$Port = 0,
-    [switch]$NoService   # test / portable use: no scheduled task, firewall rule or shortcut
+    [switch]$NoService,  # test / portable use: no scheduled task, firewall rule or shortcut
+    [switch]$Unattended  # run by HMS-Setup.exe: no questions, no pauses, no browser (the setup wizard does that)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,12 +16,18 @@ $Src = Split-Path -Parent $MyInvocation.MyCommand.Path
 $TaskName = 'HMS Server'
 
 function Say($msg, $color = 'Gray') { Write-Host $msg -ForegroundColor $color }
-function Fail($msg) { Say "ERROR: $msg" Red; if (-not $NoService) { Read-Host 'Press Enter to close' }; exit 1 }
+function Fail($msg) {
+    Say "ERROR: $msg" Red
+    if ($Unattended) { try { Set-Content (Join-Path $env:TEMP 'hms-install-error.txt') $msg } catch { } }
+    elseif (-not $NoService) { Read-Host 'Press Enter to close' }
+    exit 1
+}
 
 if (-not $NoService) {
     $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $admin) { Fail 'Run "Install HMS.bat" (it asks for administrator rights).' }
 }
+Remove-Item (Join-Path $env:TEMP 'hms-install-error.txt') -ErrorAction SilentlyContinue
 foreach ($need in 'app', 'php', 'nginx', 'templates', 'HMS-Server.ps1') {
     if (-not (Test-Path (Join-Path $Src $need))) { Fail "Package is incomplete: '$need' missing. Extract the whole zip first." }
 }
@@ -64,7 +71,7 @@ robocopy (Join-Path $Src 'php') $PhpDir /E /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy (Join-Path $Src 'nginx') (Join-Path $Target 'nginx') /E /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy (Join-Path $Src 'templates') (Join-Path $Target 'templates') /E /NFL /NDL /NJH /NJS /NP | Out-Null
 foreach ($f in Get-ChildItem $Src -File) {
-    if ($f.Extension -in '.ps1', '.bat', '.txt', '.md') { Copy-Item $f.FullName $Target -Force }
+    if ($f.Extension -in '.ps1', '.bat', '.txt', '.md' -and $f.Name -ne 'Install HMS.bat') { Copy-Item $f.FullName $Target -Force }
 }
 foreach ($d in 'framework\cache\data', 'framework\sessions', 'framework\views', 'logs', 'app\public', 'app\private') {
     New-Item -ItemType Directory -Force -Path (Join-Path $App "storage\$d") | Out-Null
@@ -122,6 +129,8 @@ try {
 
 # ---- start at boot, firewall, shortcut
 $url = "http://localhost$(if ($Port -ne 80) { ':' + $Port })"
+# shortcut inside the install folder too (Start menu of HMS-Setup.exe points to it)
+Set-Content -Path (Join-Path $Target 'Hospital Management.url') -Value "[InternetShortcut]`r`nURL=$url/`r`n"
 if (-not $NoService) {
     Say 'Registering the server to start with Windows...'
     $cmd = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $Target 'HMS-Server.ps1') + '"'
@@ -149,9 +158,11 @@ Say 'HMS is running.' Green
 Say "  On this computer:   $url"
 foreach ($ip in $ips) { Say ("  Other computers:    http://$ip" + $(if ($Port -ne 80) { ':' + $Port } else { '' })) }
 Say '  (Give this server PC a fixed IP in the router so the address does not change.)'
+$others = @($ips | ForEach-Object { "http://$_" + $(if ($Port -ne 80) { ':' + $Port } else { '' }) })
+Set-Content (Join-Path $Data 'server-address.txt') (@("This computer: $url") + @($others | ForEach-Object { "Other computers: $_" }))
 Say "  Data and backups:   $Data"
 Say ''
-if (-not $NoService) {
+if (-not $NoService -and -not $Unattended) {
     Start-Process "$url/$(if ($upgrade) { 'login' } else { 'activate' })"
     Read-Host 'Press Enter to close'
 }

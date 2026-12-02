@@ -134,7 +134,7 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
   - **Security**: change password (signs out other devices), automatic logout after N idle minutes with a 1-minute
     warning, Activity Log (logins, wrong passwords, money entries, cancellations, settings).
   - **Speed**: every page loads on demand (code splitting); charts are a separate chunk.
-- [x] **Offline / LAN install**: Windows package (PHP + nginx + app, `deploy/offline/build.ps1`), one-click
+- [x] **Offline / LAN install**: Windows installer `HMS-Setup-x.y.z.exe` (Inno Setup) or zip (PHP + nginx + app, `deploy/offline/build.ps1`), one-click
   installer, start with Windows, automatic backups, restore, upgrade. Signed **license key** (platform → Hospitals →
   Offline license) sets modules, limits and expiry; activation screen with Install ID; renewal; 7 grace days;
   database edits and clock roll-back are caught. See **DEPLOY.md → Offline / LAN install**.

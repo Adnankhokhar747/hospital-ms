@@ -97,14 +97,24 @@ SQLite database in `C:\HMS\data`. What the hospital may use comes from a **licen
    - The keys in this repo were made on the developer PC on 2026-12-02. Copy that `private.pem` to the
      platform server (same path) or run the command there and rebuild the package.
 2. Build the package on a Windows PC with PHP 8.4 NTS x64, Node, Composer:
-   `powershell -ExecutionPolicy Bypass -File deploy\offline\build.ps1`
-   → `dist-offline\HMS-Offline-<date>.zip` (≈ 135 MB unzipped; nginx is downloaded once into `deploy\offline\cache`).
+   `powershell -ExecutionPolicy Bypass -File deploy\offline\build.ps1 -Version 1.1.0`
+   → `dist-offline\HMS-Setup-1.1.0.exe` (≈ 32 MB Windows installer) and `dist-offline\HMS-Offline-<date>.zip`
+   (same package as a zip; ≈ 135 MB unzipped). nginx is downloaded once into `deploy\offline\cache`.
+   The exe needs Inno Setup 6 on the build PC (`winget install JRSoftware.InnoSetup`); script:
+   `deploy\offline\installer\hms.iss`. Without Inno Setup only the zip is made.
 
 ### At the hospital
 
-1. Unzip, run **Install HMS.bat** (admin). Port 80, or 8080 if 80 is busy (`install.ps1 -Port 8090` to choose).
-   It registers the "HMS Server" start-up task (SYSTEM), opens the firewall port, puts an icon on the desktop
-   and opens `/activate`.
+1. Run **HMS-Setup-x.y.z.exe** (asks for admin; folder `C:\HMS` by default, no spaces) — or unzip and run
+   **Install HMS.bat**. Both run the same `install.ps1`: port 80, or 8080 if 80 is busy; registers the
+   "HMS Server" start-up task (SYSTEM), opens the firewall port, desktop + Start-menu icons, then opens the app
+   (first time → `/activate`). The setup's last page shows the address for other computers.
+   - Running a newer Setup over an existing install = upgrade: data, license, `.env` and storage are kept and the
+     database is backed up first.
+   - Uninstall from Windows Settings → Apps: stops the server, removes task, firewall rule and icons; asks before
+     deleting `data\` (default: keep). The Install ID stays the same if HMS is installed again.
+   - Silent install for IT staff: `HMS-Setup-1.1.0.exe /VERYSILENT /DIR=C:\HMS`.
+   - The exe is not code-signed, so Windows SmartScreen may say "Windows protected your PC" → More info → Run anyway.
 2. The page shows the **Install ID**. On the platform: Hospitals → **Offline license** → valid till + Install ID →
    download the `.key` file and send it. The key carries the hospital's current modules and limits.
 3. Paste / load the key, create the admin login → Activate (standard lab tests, HR, expense and asset lists are added).

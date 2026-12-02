@@ -9,8 +9,8 @@ hours, and give it a FIXED IP address in the router (so the address does not cha
 
 INSTALL (first time)
 --------------------
-1. Extract the zip, e.g. to the Desktop.
-2. Double-click "Install HMS.bat" and click Yes for administrator rights.
+1. Double-click HMS-Setup-x.y.z.exe, click Yes for administrator rights, then Next > Install.
+   (Or, with the zip: extract it and double-click "Install HMS.bat".)
    It installs to C:\HMS, starts automatically with Windows and opens the browser.
 3. The browser shows the ACTIVATION page and this computer's Install ID (e.g. ABCD-1234-EFGH-5678).
    Send the Install ID to your software provider. They send back a license key (a .key file or text).
@@ -45,8 +45,8 @@ DAILY USE
 
 UPGRADE
 -------
-Extract the new version's zip and run its "Install HMS.bat". Data, license, backups and settings
-are kept; a copy of the database is saved in data\backups before the upgrade.
+Run the new HMS-Setup-x.y.z.exe (or the new zip's "Install HMS.bat"). Data, license, backups and
+settings are kept; a copy of the database is saved in data\backups before the upgrade.
 
 MOVING TO A NEW SERVER PC
 -------------------------
@@ -58,7 +58,8 @@ ROMAN URDU
 ------------------------------------------------------------------------------------------------
 * System hospital ke EK computer (server PC) par chalta hai. Baqi computers WiFi / LAN se browser
   mein us ka address kholte hain. Internet ki zaroorat nahi.
-* Install: zip nikaalein -> "Install HMS.bat" par double click -> Yes. Browser mein Install ID
+* Install: HMS-Setup.exe par double click -> Yes -> Next -> Install (ya zip nikaal kar
+  "Install HMS.bat"). Browser mein Install ID
   nazar aayega; yeh software provider ko bhejein. Woh license key bhejega. Key paste karein, admin
   ka naam / email / password likh kar Activate karein, phir login karein.
 * Doosre computers: installer jo address dikhaye (jaise http://192.168.1.10) woh Chrome mein kholein.
@@ -66,4 +67,5 @@ ROMAN URDU
   daalein. Khatam hone ke baad 7 din mohlat, phir login band. Computer ki date peeche na karein.
 * Backup har 12 ghante khud banta hai (C:\HMS\data\backups). "Backup now.bat" se foran banaayein.
   Har hafte C:\HMS\data USB mein copy karein. Purana backup wapis laane ke liye "Restore backup.bat".
-* Naya version: nayi zip ka "Install HMS.bat" chalaayein - data, license aur backups mehfooz rehte hain.
+* Naya version: naya HMS-Setup.exe chalaayein - data, license aur backups mehfooz rehte hain.
+* Uninstall: Windows Settings > Apps > Hospital Management System. Data delete karne se pehle poochta hai.

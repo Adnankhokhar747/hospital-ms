@@ -61,6 +61,15 @@ class PublicSiteTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors(['phone', 'modules.0']);
     }
 
+    public function test_browsing_the_site_does_not_use_up_the_form_limit(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->getJson('/api/public/site')->assertOk();
+        }
+        $this->postJson('/api/public/inquiries', $this->form())->assertOk();
+        $this->assertSame(1, Inquiry::count());
+    }
+
     public function test_bots_and_flooding_are_ignored(): void
     {
         $this->postJson('/api/public/inquiries', $this->form(['website' => 'http://spam.test']))->assertOk(); // honeypot
