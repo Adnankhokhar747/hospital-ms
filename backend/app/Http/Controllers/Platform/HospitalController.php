@@ -69,7 +69,7 @@ class HospitalController extends Controller
             'admin_phone' => ['nullable', 'string', 'max:30'],
         ]);
 
-        $hospital = DB::transaction(function () use ($data, $admin) {
+        $hospital = DB::transaction(function () use ($data, $admin, $request) {
             $hospital = Hospital::create($data);
             $hospital->users()->create([
                 'name' => $admin['admin_name'],
@@ -79,6 +79,9 @@ class HospitalController extends Controller
                 'role' => 'hospital_admin',
             ]);
             AuditLog::record('hospital.created', $hospital, ['modules' => $hospital->modules]);
+            if ($leadId = $request->integer('inquiry_id')) {
+                \App\Models\Inquiry::whereKey($leadId)->update(['status' => 'converted', 'hospital_id' => $hospital->id]);
+            }
 
             return $hospital;
         });

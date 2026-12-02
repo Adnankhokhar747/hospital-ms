@@ -37,6 +37,16 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
 | City Clinic admin (expiring in 5 days) | city@demo.test | demo12345 |
 | Green Valley admin (expired → login shows dues) | green@demo.test | demo12345 |
 
+## Public website and leads
+
+- `/` is the marketing page (`frontend/src/pages/site/Landing.tsx`): modules, online vs offline, plans and
+  prices (from Platform → Plans; can be hidden in Platform → Settings), security, FAQ, contact / WhatsApp and a
+  **Request demo** form. Logged-in users see "Open dashboard"; offline (LAN) installs go straight to `/login`.
+- Demo requests become **Leads** (`/platform/leads`): status (new → contacted → demo → customer / closed),
+  private notes, call / WhatsApp links, and **Create hospital from this lead** — opens Add Hospital pre-filled;
+  saving it creates the hospital's admin portal and marks the lead as Customer.
+- Screenshots used on the page live in `frontend/public/site/`.
+
 ## How multi-hospital works
 
 - **Super admin** (`role = super_admin`, `hospital_id = null`) uses `/platform`: adds hospitals,

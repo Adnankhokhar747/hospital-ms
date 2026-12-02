@@ -27,6 +27,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    // no saved token = visitor: don't ask the server (avoids a 401 on the public website)
+    let token: string | null = null
+    try { token = localStorage.getItem(TOKEN_KEY) } catch { /* storage blocked */ }
+    if (!token) { setLoading(false); return }
     api
       .get<AuthUser>('/auth/me')
       .then((r) => setUser(r.data))

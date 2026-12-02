@@ -1,18 +1,20 @@
+import { useQuery } from '@tanstack/react-query'
 import {
   Activity, BarChart3, Building2, ChevronDown, ClipboardList, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Pill, Sun,
   Stethoscope, Ticket, UserCog, Users as UsersIcon, HandCoins, TestTube, ListChecks, ShoppingCart, Receipt, Truck, PackagePlus, PieChart,
-  IdCard, CalendarCheck, CalendarOff, Wallet, Coins, Settings2, FileBarChart, ReceiptText, TrendingUp, X, Armchair, CreditCard, Layers, FileText, AlertTriangle,
+  Inbox, IdCard, CalendarCheck, CalendarOff, Wallet, Coins, Settings2, FileBarChart, ReceiptText, TrendingUp, X, Armchair, CreditCard, Layers, FileText, AlertTriangle,
   BedDouble, BedSingle, Building, KeyRound, ScrollText, ShieldCheck, ClipboardPlus,
   type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { matchPath, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { setPrintHospital } from '../lib/print'
 import { useTheme } from '../lib/theme'
 import { ChangePasswordModal, IdleLogout } from './Security'
 
-type Link = { to: string; label: string; icon: LucideIcon; end?: boolean; roles?: string[] }
+type Link = { to: string; label: string; icon: LucideIcon; end?: boolean; roles?: string[]; badge?: number }
 type Group = { key: string; label: string; icon: LucideIcon; links: Link[] }
 type Entry = Link | Group
 const isGroup = (e: Entry): e is Group => 'links' in e
@@ -33,6 +35,7 @@ function NavItem({ l, onClick, nested }: { l: Link; onClick: () => void; nested?
     >
       {!nested && <l.icon size={17} />}
       <span className="truncate">{l.label}</span>
+      {!!l.badge && <span className="ml-auto rounded-full bg-brand-600 px-1.5 text-[11px] leading-5 font-semibold text-white">{l.badge}</span>}
     </NavLink>
   )
 }
@@ -171,6 +174,11 @@ function ExpiryBanner() {
 
 export function PlatformLayout() {
   const { user, loading } = useAuth()
+  // new demo requests from the public website
+  const leads = useQuery({
+    queryKey: ['leads-pending'], enabled: !!user?.is_super_admin, refetchInterval: 120_000,
+    queryFn: async () => (await api.get<{ new: number }>('/platform/inquiries/pending')).data.new,
+  }).data
   if (loading) return null
   if (!user) return <Navigate to="/login" replace />
   if (!user.is_super_admin) return <Navigate to="/app" replace />
@@ -181,10 +189,11 @@ export function PlatformLayout() {
       subtitle="Super Admin"
       entries={[
         { to: '/platform', label: 'Dashboard', icon: LayoutDashboard, end: true },
+        { to: '/platform/leads', label: 'Leads', icon: Inbox, badge: leads },
         { to: '/platform/hospitals', label: 'Hospitals', icon: Building2 },
         { to: '/platform/billing', label: 'Billing & Invoices', icon: FileText },
         { to: '/platform/plans', label: 'Plans', icon: Layers },
-        { to: '/platform/settings', label: 'Billing Settings', icon: Settings2 },
+        { to: '/platform/settings', label: 'Settings', icon: Settings2 },
       ]}
     />
   )

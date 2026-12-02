@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\LicenseService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -18,9 +19,16 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $lockKey = 'login:'.mb_strtolower($data['email']);
+        if (RateLimiter::tooManyAttempts($lockKey, 5)) {
+            $mins = (int) ceil(RateLimiter::availableIn($lockKey) / 60);
+            throw ValidationException::withMessages(['email' => "Too many wrong passwords. This account is locked for {$mins} minute(s)."]);
+        }
+
         $user = User::with('hospital')->where('email', $data['email'])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
+            RateLimiter::hit($lockKey, 900);
             if ($user) {
                 AuditLog::create(['hospital_id' => $user->hospital_id, 'user_id' => $user->id, 'action' => 'auth.failed_login', 'data' => ['ip' => $request->ip()]]);
             }
@@ -57,6 +65,7 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => $msg]);
         }
 
+        RateLimiter::clear($lockKey);
         $token = $user->createToken('web')->plainTextToken;
         AuditLog::create(['hospital_id' => $user->hospital_id, 'user_id' => $user->id, 'action' => 'auth.login',
             'data' => ['ip' => $request->ip(), 'agent' => mb_substr((string) $request->userAgent(), 0, 120)]]);

@@ -124,3 +124,11 @@ export type LedgerRow = {
   balance: number
   creator: { id: number; name: string } | null
 }
+
+/** Demo request from the public website (platform "Leads"). */
+export type Lead = {
+  id: number; name: string; hospital_name: string; city: string | null; phone: string; email: string | null
+  size: string | null; deployment: string | null; modules: string[] | null; message: string | null
+  status: 'new' | 'contacted' | 'demo' | 'converted' | 'closed'; notes: string | null; hospital_id: number | null
+  hospital?: { id: number; name: string; code: string } | null; ip: string | null; created_at: string
+}

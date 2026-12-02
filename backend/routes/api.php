@@ -35,9 +35,15 @@ use App\Http\Controllers\Ipd\IpdController;
 use App\Http\Controllers\Panel\PanelController;
 use App\Http\Controllers\LicenseController;
 use App\Http\Controllers\PublicReportController;
+use App\Http\Controllers\PublicSiteController;
+use App\Http\Controllers\Platform\InquiryController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+// public website: company details + plans, "request a demo" form
+Route::get('public/site', [PublicSiteController::class, 'site'])->middleware('throttle:60,1');
+Route::post('public/inquiries', [PublicSiteController::class, 'inquiry'])->middleware('throttle:3,1');
 
 // offline (LAN) installs: license status, first-run activation, renewal (no login — only signed keys are accepted)
 Route::get('license/status', [LicenseController::class, 'status']);
@@ -66,6 +72,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('hospitals/{hospital}/reset-admin-password', [HospitalController::class, 'resetAdminPassword']);
         Route::delete('hospitals/{hospital}', [HospitalController::class, 'destroy']);
         Route::post('hospitals/{hospital}/offline-license', [HospitalController::class, 'offlineLicense']);
+
+        // leads from the public website
+        Route::get('inquiries', [InquiryController::class, 'index']);
+        Route::get('inquiries/pending', [InquiryController::class, 'pending']);
+        Route::get('inquiries/{inquiry}', [InquiryController::class, 'show']);
+        Route::patch('inquiries/{inquiry}', [InquiryController::class, 'update']);
+        Route::delete('inquiries/{inquiry}', [InquiryController::class, 'destroy']);
 
         // billing: plans, invoices, payments, subscription expiry
         Route::get('billing/summary', [BillingController::class, 'summary']);

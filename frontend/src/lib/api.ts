@@ -21,7 +21,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (r) => r,
   (error: AxiosError) => {
-    if (error.response?.status === 401 && !location.pathname.startsWith('/login')) {
+    // session ended: back to login — but never from public pages (website, report check, activation)
+    const publicPage = location.pathname === '/' || /^\/(login|report|activate)(\/|$)/.test(location.pathname)
+    if (error.response?.status === 401 && !publicPage) {
       try {
         localStorage.removeItem(TOKEN_KEY)
       } catch {

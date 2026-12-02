@@ -139,5 +139,12 @@ SQLite database in `C:\HMS\data`. What the hospital may use comes from a **licen
 
 - `APP_DEBUG=false`, `APP_ENV=production`, strong DB password, HTTPS on.
 - Change every password created during setup; never use the demo seeder on a live server.
-- Login is rate-limited (10 attempts / minute). Set `SANCTUM_EXPIRATION` to force periodic re-login.
+- Login is rate-limited (10 attempts / minute per IP) and an account locks for 15 minutes after 5 wrong
+  passwords. Set `SANCTUM_EXPIRATION` to force periodic re-login.
+- Security headers (CSP, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, HSTS on HTTPS)
+  are added by Laravel to API answers and by `deploy/nginx.conf` to the React files. API answers are
+  `Cache-Control: no-store`. Other websites cannot call the API unless listed in `CORS_ALLOWED_ORIGINS`.
+- Public website (`/`): company details come from Platform → Settings (bank / tax details are never public).
+  The demo form has a hidden honeypot, a minimum fill time, 3 requests/minute and 5/day per IP, and
+  de-duplicates the same phone within 10 minutes. Requests appear under Platform → **Leads**.
 - Suspending a hospital from the platform panel logs out all its users immediately.

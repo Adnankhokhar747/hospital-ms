@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, type ComponentType } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
-import { AuthProvider, useAuth } from './lib/auth'
+import { AuthProvider } from './lib/auth'
 import Login from './pages/Login'
 import { HospitalLayout, PlatformLayout } from './components/Layouts'
 
@@ -48,6 +48,8 @@ const ProfitLoss = lazy(() => import('./pages/finance/ProfitLoss'))
 const Billing = lazy(() => import('./pages/platform/Billing'))
 const Plans = lazy(() => import('./pages/platform/Plans'))
 const PlatformSettingsPage = lazy(() => import('./pages/platform/Settings'))
+const Leads = lazy(() => import('./pages/platform/Leads'))
+const Landing = lazy(() => import('./pages/site/Landing'))
 const Subscription = lazy(() => import('./pages/hospital/Subscription'))
 const Assets = lazy(() => import('./pages/assets/Assets'))
 const AssetDetail = lazy(() => import('./pages/assets/AssetDetail'))
@@ -76,15 +78,9 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
 })
 
-function Home() {
-  const { user, loading } = useAuth()
-  if (loading) return null
-  if (!user) return <Navigate to="/login" replace />
-  return <Navigate to={user.is_super_admin ? '/platform' : '/app'} replace />
-}
 
 const router = createBrowserRouter([
-  { path: '/', element: <Home /> },
+  { path: '/', element: page(Landing) },
   { path: '/login', element: <Login /> },
   { path: '/report/:token', element: page(PublicReport) },
   { path: '/activate', element: page(Activate) },
@@ -96,6 +92,7 @@ const router = createBrowserRouter([
       { path: 'hospitals', element: page(Hospitals) },
       { path: 'billing', element: page(Billing) },
       { path: 'plans', element: page(Plans) },
+      { path: 'leads', element: page(Leads) },
       { path: 'settings', element: page(PlatformSettingsPage) },
     ],
   },

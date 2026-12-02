@@ -220,7 +220,14 @@ class BillingController extends Controller
             'invoice_due_days' => ['nullable', 'integer', 'min:0', 'max:90'],
             'reminder_days' => ['nullable', 'integer', 'min:1', 'max:90'],
             'invoice_footer' => ['nullable', 'string', 'max:500'],
+            // public website
+            'whatsapp' => ['nullable', 'string', 'regex:/^[0-9+\-\s]{7,20}$/'],
+            'site_tagline' => ['nullable', 'string', 'max:200'],
+            'show_prices' => ['nullable', 'boolean'],
         ]);
+        if (array_key_exists('show_prices', $data)) {
+            $data['show_prices'] = $data['show_prices'] ? '1' : '0';
+        }
         foreach ($data as $k => $v) {
             PlatformSetting::updateOrCreate(['key' => $k], ['value' => $v]);
         }

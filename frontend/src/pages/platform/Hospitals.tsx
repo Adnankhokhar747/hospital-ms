@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Download, FileText, KeyRound, Pencil, Plus, Power } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Alert, Badge, Empty, Field, Modal, PageHeader, UsageBar } from '../../components/ui'
 import { api, errorMessage, money } from '../../lib/api'
 import { cycleLabel, expiryInfo, type Plan } from '../../lib/billing'
-import type { Hospital } from '../../lib/types'
+import type { Hospital, Lead } from '../../lib/types'
 
 type Meta = { modules: { key: string; label: string }[] }
 
@@ -24,6 +24,14 @@ export default function Hospitals() {
   const [editing, setEditing] = useState<Hospital | null>(null)
   const [open, setOpen] = useState(false)
   const [licenseFor, setLicenseFor] = useState<Hospital | null>(null)
+  // "Create hospital" from a website lead: /platform/hospitals?lead=ID opens the form pre-filled
+  const [params, setParams] = useSearchParams()
+  const leadId = params.get('lead')
+  const lead = useQuery({
+    queryKey: ['lead', leadId], enabled: !!leadId,
+    queryFn: () => api.get<Lead>(`/platform/inquiries/${leadId}`).then((r) => r.data),
+  }).data
+  const closeForm = () => { setOpen(false); if (leadId) setParams({}, { replace: true }) }
 
   const meta = useQuery({ queryKey: ['platform-meta'], queryFn: () => api.get<Meta>('/platform/meta').then((r) => r.data) })
   const list = useQuery({
@@ -106,15 +114,19 @@ export default function Hospitals() {
       {list.data?.length === 0 && <div className="card"><Empty>No hospitals yet. Click “Add Hospital”.</Empty></div>}
 
       {licenseFor && <OfflineLicenseModal hospital={licenseFor} onClose={() => setLicenseFor(null)} />}
-      {open && (
+      {(open || (lead && !lead.hospital_id)) && (
         <HospitalForm
-          hospital={editing}
+          key={lead?.id ?? 'form'}
+          hospital={open ? editing : null}
+          lead={open ? undefined : lead}
           modules={meta.data?.modules ?? []}
           plans={plans.data ?? []}
-          onClose={() => setOpen(false)}
+          onClose={closeForm}
           onSaved={() => {
-            setOpen(false)
+            closeForm()
             qc.invalidateQueries({ queryKey: ['hospitals'] })
+            qc.invalidateQueries({ queryKey: ['leads'] })
+            qc.invalidateQueries({ queryKey: ['leads-pending'] })
           }}
         />
       )}
@@ -122,8 +134,19 @@ export default function Hospitals() {
   )
 }
 
-function HospitalForm({ hospital, modules, plans, onClose, onSaved }: {
+function fromLead(l: Lead): Form {
+  const code = (l.hospital_name.replace(/[^A-Za-z ]/g, '').trim().split(/\s+/)[0] || 'HOSP').toUpperCase().slice(0, 10)
+  return {
+    ...emptyForm, name: l.hospital_name, code, phone: l.phone, email: l.email ?? '', address: l.city ?? '',
+    notes: l.message ? `Website request: ${l.message}` : '',
+    modules: l.modules?.length ? [...new Set(['opd', ...l.modules, 'reports'])] : emptyForm.modules,
+    admin_name: l.name, admin_email: l.email ?? '', admin_phone: l.phone,
+  }
+}
+
+function HospitalForm({ hospital, lead, modules, plans, onClose, onSaved }: {
   hospital: Hospital | null
+  lead?: Lead
   modules: { key: string; label: string }[]
   plans: Plan[]
   onClose: () => void
@@ -141,7 +164,7 @@ function HospitalForm({ hospital, modules, plans, onClose, onSaved }: {
           plan_id: hospital.plan_id?.toString() ?? '', billing_price: hospital.billing_price ? String(Number(hospital.billing_price)) : '',
           billing_months: String(hospital.billing_months ?? 1),
         }
-      : emptyForm,
+      : lead ? fromLead(lead) : emptyForm,
   )
   const [error, setError] = useState('')
   const [resetPwd, setResetPwd] = useState('')
@@ -157,6 +180,7 @@ function HospitalForm({ hospital, modules, plans, onClose, onSaved }: {
         max_employees: num(form.max_employees), max_users: num(form.max_users),
         subscription_expires_at: form.subscription_expires_at || null,
         plan_id: num(form.plan_id), billing_price: num(form.billing_price), billing_months: Number(form.billing_months),
+        inquiry_id: lead?.id ?? null,
       }
       return hospital ? api.put(`/platform/hospitals/${hospital.id}`, payload) : api.post('/platform/hospitals', payload)
     },
@@ -181,6 +205,7 @@ function HospitalForm({ hospital, modules, plans, onClose, onSaved }: {
       <form onSubmit={submit}>
         <Alert>{error}</Alert>
         <Alert tone="success">{msg}</Alert>
+        {lead && <Alert tone="info">Filled from the website request of {lead.name} ({lead.phone}). Check the details, set a password and save — the lead will be marked “Customer”.</Alert>}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Hospital name *"><input className="input" value={form.name} onChange={(e) => set('name', e.target.value)} required /></Field>
           <Field label="Code * (used in MR numbers, e.g. CITY)"><input className="input uppercase" value={form.code} onChange={(e) => set('code', e.target.value.toUpperCase())} required /></Field>

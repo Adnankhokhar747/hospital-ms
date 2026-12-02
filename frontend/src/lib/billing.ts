@@ -52,6 +52,9 @@ export type Invoice = {
 
 export type PlatformSettings = {
   company_name: string
+  whatsapp?: string | null
+  site_tagline?: string | null
+  show_prices?: string | boolean | null
   address: string | null
   phone: string | null
   email: string | null
