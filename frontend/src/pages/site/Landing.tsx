@@ -318,10 +318,10 @@ export default function Landing() {
         </div>
       </Section>
 
-      <footer className="border-t border-slate-200 px-4 py-8 text-sm text-slate-500">
+      <footer className="border-t border-slate-200 px-4 pt-8 pb-20 text-sm text-slate-500">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-slate-700"><Activity size={16} className="text-brand-600" /> {name}</div>
-          <div>© {new Date().getFullYear()} {name}. All rights reserved.</div>
+          <div className="text-center">© {new Date().getFullYear()} {name}. All rights reserved. · Powered by <a href="https://taqaantech.com" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">Taqaan Tech</a></div>
           <Link to="/login" className="hover:text-brand-700">Customer login</Link>
         </div>
       </footer>

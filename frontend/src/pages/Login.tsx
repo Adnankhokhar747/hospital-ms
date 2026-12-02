@@ -41,7 +41,7 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-brand-50 to-slate-100 p-4">
+    <div className="flex min-h-full flex-col items-center justify-center gap-4 bg-gradient-to-br from-brand-50 to-slate-100 p-4">
       <form onSubmit={submit} className="card w-full max-w-sm p-6">
         <div className="mb-6 flex items-center gap-2 text-lg font-semibold text-brand-700">
           <Activity /> Hospital Management
@@ -65,6 +65,7 @@ export default function Login() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <p className="text-xs text-slate-500">Powered by <a href="https://taqaantech.com" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">Taqaan Tech</a></p>
     </div>
   )
 }
