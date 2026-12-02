@@ -13,8 +13,21 @@ class LabOrder extends Model
 
     protected $fillable = [
         'hospital_id', 'order_no', 'patient_id', 'referred_by_id', 'visit_id', 'order_date', 'gross', 'discount',
-        'net_amount', 'paid_amount', 'referral_share', 'status', 'remarks', 'created_by',
+        'net_amount', 'paid_amount', 'referral_share', 'status', 'remarks', 'created_by', 'panel_id', 'public_token',
     ];
+
+    protected static function booted(): void
+    {
+        // secret link for the patient's online report (QR code on the receipt / report)
+        static::creating(function (self $o) {
+            $o->public_token ??= \Illuminate\Support\Str::random(32);
+        });
+    }
+
+    public function panel(): BelongsTo
+    {
+        return $this->belongsTo(Panel::class);
+    }
 
     protected function casts(): array
     {

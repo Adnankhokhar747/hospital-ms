@@ -9,6 +9,7 @@ import { api, errorMessage, money } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import type { LabOrder, LabTest } from '../../lib/lab'
 import type { Doctor, Patient } from '../../lib/types'
+import type { Prescription } from '../../lib/clinical'
 
 export default function LabBooking() {
   const { user } = useAuth()
@@ -26,6 +27,16 @@ export default function LabBooking() {
   const [reference, setReference] = useState('')
   const [error, setError] = useState('')
   const [receipt, setReceipt] = useState<LabOrder | null>(null)
+  const [toPanel, setToPanel] = useState(false)
+  const pickPatient = (p: Patient | null) => { setPatient(p); setToPanel(!!p?.panel); setPaid(null) }
+
+  // tests the doctor advised on this patient's latest prescription (front desk can see OPD prescriptions)
+  const advised = useQuery({
+    queryKey: ['rx-advised', patient?.id],
+    queryFn: () => api.get<Prescription[]>('/prescriptions', { params: { patient_id: patient!.id } }).then((r) => r.data.find((x) => x.lab_tests?.length) ?? null),
+    enabled: !!patient && user?.modules.includes('opd') === true,
+    retry: false,
+  })
 
   const tests = useQuery({ queryKey: ['lab-tests-active'], queryFn: () => api.get<LabTest[]>('/lab/tests', { params: { active: 1 } }).then((r) => r.data) })
   const doctors = useQuery({ queryKey: ['doctors-all'], queryFn: () => api.get<Doctor[]>('/doctors', { params: { active: 1 } }).then((r) => r.data) })
@@ -37,8 +48,10 @@ export default function LabBooking() {
   }, [tests.data, search, selected])
 
   const gross = selected.reduce((a, t) => a + Number(t.price), 0)
-  const net = Math.max(0, gross - Number(discount || 0))
-  const paidValue = paid ?? String(net)
+  const panelPct = toPanel && patient?.panel ? Number(patient.panel.discount_percent ?? 0) : 0
+  const autoDiscount = panelPct && !discount ? Math.round(gross * panelPct) / 100 : 0
+  const net = Math.max(0, gross - Number(discount || 0) - autoDiscount)
+  const paidValue = paid ?? (toPanel ? '0' : String(net))
 
   const book = useMutation({
     mutationFn: () =>
@@ -50,6 +63,8 @@ export default function LabBooking() {
         paid_amount: Number(paidValue || 0),
         payment_method: method,
         reference_no: reference || null,
+        bill_to_panel: toPanel,
+        visit_id: null,
       }).then((r) => r.data),
     onSuccess: (o) => {
       setReceipt(o)
@@ -60,7 +75,7 @@ export default function LabBooking() {
   })
 
   function reset() {
-    setPatient(null); setSelected([]); setSearch(''); setReferredBy(''); setDiscount(''); setPaid(null); setReference(''); setError('')
+    setPatient(null); setToPanel(false); setSelected([]); setSearch(''); setReferredBy(''); setDiscount(''); setPaid(null); setReference(''); setError('')
   }
 
   return (
@@ -70,7 +85,18 @@ export default function LabBooking() {
         <div className="space-y-4 lg:col-span-2">
           <div className="card p-4">
             <h2 className="mb-3 text-sm font-semibold">1. Patient</h2>
-            <PatientPicker patient={patient} onChange={setPatient} />
+            <PatientPicker patient={patient} onChange={pickPatient} />
+            {advised.data && (
+              <div className="mt-3 rounded-md border border-sky-200 bg-sky-50 p-2 text-xs text-sky-800">
+                <div className="font-medium">Advised by {advised.data.doctor?.name} on {advised.data.created_at.slice(0, 10)}:</div>
+                <div>{advised.data.lab_tests?.map((t) => t.name).join(', ')}</div>
+                <button className="mt-1 font-medium underline" onClick={() => {
+                  const ids = new Set(selected.map((x) => x.id))
+                  const add = (tests.data ?? []).filter((t) => advised.data?.lab_tests?.some((a) => a.id === t.id) && !ids.has(t.id))
+                  setSelected([...selected, ...add]); setPaid(null)
+                }}>Add these tests</button>
+              </div>
+            )}
           </div>
           <div className="card p-4">
             <h2 className="mb-3 text-sm font-semibold">Referred / prescribed by</h2>
@@ -117,6 +143,12 @@ export default function LabBooking() {
             <div className="mt-3 border-t border-slate-200 pt-4">
               <h2 className="mb-3 text-sm font-semibold">3. Payment</h2>
               <Alert>{error}</Alert>
+              {patient.panel && (
+                <label className="mb-3 flex items-center gap-2 rounded-md border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-800">
+                  <input type="checkbox" checked={toPanel} onChange={(e) => { setToPanel(e.target.checked); setPaid(null) }} />
+                  Bill to panel <b>{patient.panel.name}</b>{panelPct ? ` — ${panelPct}% discount` : ''}
+                </label>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Discount">
                   <input className="input" type="number" min={0} value={discount} onChange={(e) => { setDiscount(e.target.value); setPaid(null) }} disabled={!canDiscount} placeholder={canDiscount ? '0' : 'Admin only'} />

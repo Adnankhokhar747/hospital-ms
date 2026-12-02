@@ -53,6 +53,7 @@ class LabOrderController extends Controller
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['nullable', Rule::in(config('hms.payment_methods'))],
             'reference_no' => ['nullable', 'string', 'max:100'],
+            'bill_to_panel' => ['nullable', 'boolean'],
             'remarks' => ['nullable', 'string', 'max:500'],
         ]);
         if (! in_array($request->user()->role, ['hospital_admin', 'accountant'], true)) {

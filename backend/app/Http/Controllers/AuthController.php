@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -19,6 +20,9 @@ class AuthController extends Controller
         $user = User::with('hospital')->where('email', $data['email'])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
+            if ($user) {
+                AuditLog::create(['hospital_id' => $user->hospital_id, 'user_id' => $user->id, 'action' => 'auth.failed_login', 'data' => ['ip' => $request->ip()]]);
+            }
             throw ValidationException::withMessages(['email' => 'Email or password is wrong.']);
         }
         if (! $user->is_active) {
@@ -41,6 +45,8 @@ class AuthController extends Controller
         }
 
         $token = $user->createToken('web')->plainTextToken;
+        AuditLog::create(['hospital_id' => $user->hospital_id, 'user_id' => $user->id, 'action' => 'auth.login',
+            'data' => ['ip' => $request->ip(), 'agent' => mb_substr((string) $request->userAgent(), 0, 120)]]);
 
         return ['token' => $token, 'user' => $this->profile($user)];
     }
@@ -65,6 +71,9 @@ class AuthController extends Controller
         ]);
 
         $request->user()->update(['password' => $data['password']]);
+        // sign out every other device / browser
+        $request->user()->tokens()->where('id', '!=', $request->user()->currentAccessToken()?->id)->delete();
+        AuditLog::record('auth.password_changed');
 
         return response()->noContent();
     }
@@ -85,6 +94,7 @@ class AuthController extends Controller
                 'phone' => $user->hospital->phone,
                 'address' => $user->hospital->address,
                 'subscription_expires_at' => $user->hospital->subscription_expires_at?->toDateString(),
+                'settings' => $user->hospital->allSettings(),
             ] : null,
         ];
     }

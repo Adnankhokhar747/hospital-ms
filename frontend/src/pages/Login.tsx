@@ -1,6 +1,6 @@
 import { Activity } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Alert } from '../components/ui'
 import { errorMessage } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -8,6 +8,12 @@ import { useAuth } from '../lib/auth'
 export default function Login() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const [idle] = useState(() => {
+    let flag = false
+    try { flag = sessionStorage.getItem('hms_idle') === '1'; sessionStorage.removeItem('hms_idle') } catch { /* ignore */ }
+    return flag || !!params.get('idle')
+  })
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -36,6 +42,7 @@ export default function Login() {
           <Activity /> Hospital Management
         </div>
         <Alert>{error}</Alert>
+        {!error && idle && <Alert tone="info">You were logged out automatically because the screen was not used for a while. Please sign in again.</Alert>}
         <label className="mb-3 block">
           <span className="label">Email</span>
           <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />

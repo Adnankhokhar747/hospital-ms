@@ -14,6 +14,11 @@ class AuditLog extends Model
         return ['data' => 'array'];
     }
 
+    public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public static function record(string $action, ?Model $subject = null, array $data = []): void
     {
         $user = auth()->user();

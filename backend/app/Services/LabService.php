@@ -36,9 +36,11 @@ class LabService
         $referrer = ! empty($data['referred_by_id']) ? Doctor::findOrFail($data['referred_by_id']) : null;
 
         $gross = round((float) $tests->sum('price'), 2);
-        $discount = round(min((float) ($data['discount'] ?? 0), $gross), 2);
+        $panel = ! empty($data['bill_to_panel']) ? app(PanelService::class)->panelFor($patient) : null;
+        $discount = $panel && empty($data['discount']) ? round($gross * (float) $panel->discount_percent / 100, 2) : (float) ($data['discount'] ?? 0);
+        $discount = round(min($discount, $gross), 2);
         $net = round($gross - $discount, 2);
-        $paid = round(min((float) ($data['paid_amount'] ?? $net), $net), 2);
+        $paid = round(min((float) ($data['paid_amount'] ?? ($panel ? 0 : $net)), $net), 2);
         $method = $data['payment_method'] ?? 'cash';
         if ($paid > 0 && $method !== 'cash' && empty($data['reference_no'])) {
             throw ValidationException::withMessages(['reference_no' => 'Reference / transaction # is required for non-cash payments.']);
@@ -46,7 +48,7 @@ class LabService
 
         for ($attempt = 1; ; $attempt++) {
             try {
-                return DB::transaction(function () use ($patient, $tests, $referrer, $gross, $discount, $net, $paid, $method, $data, $userId) {
+                return DB::transaction(function () use ($patient, $tests, $referrer, $gross, $discount, $net, $paid, $method, $panel, $data, $userId) {
                     $order = LabOrder::create([
                         'order_no' => $this->nextOrderNo(),
                         'patient_id' => $patient->id,
@@ -63,6 +65,7 @@ class LabService
                         'status' => 'pending',
                         'remarks' => $data['remarks'] ?? null,
                         'created_by' => $userId,
+                        'panel_id' => $panel?->id,
                     ]);
 
                     foreach ($tests as $test) {
@@ -85,9 +88,13 @@ class LabService
                             method: $method, reference: $data['reference_no'] ?? null);
                     }
 
+                    if ($panel) {
+                        app(PanelService::class)->bill($panel, $patient, $order, 'laboratory', $net - $paid, "Lab {$order->order_no}: {$names}", $userId);
+                    }
+
                     AuditLog::record('lab_order.created', $order, ['net' => $net, 'discount' => $discount, 'tests' => $tests->pluck('id')]);
 
-                    return $order->load('items', 'patient', 'referredBy', 'creator:id,name');
+                    return $order->load('items', 'patient', 'referredBy', 'creator:id,name', 'panel:id,name');
                 });
             } catch (QueryException $e) {
                 if ($attempt >= 3 || ! str_contains(strtolower($e->getMessage()), 'unique')) {
@@ -121,6 +128,7 @@ class LabService
         return DB::transaction(function () use ($order, $userId, $reason) {
             $order->update(['status' => 'cancelled']);
             $this->ledger($order, 'cancel', "Lab {$order->order_no} cancelled".($reason ? ": {$reason}" : ''), credit: (float) $order->net_amount, userId: $userId);
+            app(PanelService::class)->reverse($order, $userId);
             if ((float) $order->paid_amount > 0) {
                 $this->ledger($order, 'refund', 'Lab payment refunded', debit: (float) $order->paid_amount, userId: $userId, method: 'cash');
             }

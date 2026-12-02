@@ -57,6 +57,8 @@ export type LabItem = {
 export type LabOrder = {
   id: number
   order_no: string
+  public_token?: string
+  panel?: { id: number; name: string } | null
   order_date: string
   gross: string
   discount: string

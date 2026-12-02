@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Profit & loss (accrual basis):
- *  income   = OPD + lab (charges - discounts - cancellations) + medicine sales (net of returns)
+ *  income   = OPD + IPD + lab (charges - discounts - cancellations) + medicine sales (net of returns) - panel deductions
  *  direct   = doctor shares / referral commission earned (+ bonus - deductions) + cost of medicines sold
  *  expenses = salaries (payroll months inside the period, earned amount) + hospital expenses by category
  * Stock purchases are not an expense here; medicines become cost only when sold.
@@ -75,10 +75,13 @@ class FinanceService
         // income
         $opd = $this->ledgerRevenue('opd', $from, $to);
         $lab = $this->ledgerRevenue('laboratory', $from, $to);
+        $ipd = $this->ledgerRevenue('ipd', $from, $to);
+        // amounts panels refused to pay reduce income
+        $panelDeductions = round((float) \App\Models\PanelLedger::where('entry_type', 'writeoff')->whereBetween('entry_date', [$from, $to])->sum('credit'), 2);
         $sales = PharmacySale::whereBetween('sale_date', [$from, $to]);
         $returns = PharmacyReturn::whereBetween('return_date', [$from, $to]);
         $pharmacy = round((float) (clone $sales)->sum('net_amount') - (float) (clone $returns)->sum('amount'), 2);
-        $income = round($opd + $lab + $pharmacy, 2);
+        $income = round($opd + $lab + $pharmacy + $ipd - $panelDeductions, 2);
 
         // direct costs
         $opdShare = (float) Visit::where('status', '!=', 'cancelled')->whereBetween('visit_date', [$from, $to])->sum('doctor_share');
@@ -107,7 +110,7 @@ class FinanceService
         return [
             'from' => $from,
             'to' => $to,
-            'income' => ['opd' => $opd, 'laboratory' => $lab, 'pharmacy' => $pharmacy, 'total' => $income],
+            'income' => ['opd' => $opd, 'ipd' => $ipd, 'laboratory' => $lab, 'pharmacy' => $pharmacy, 'panel_deductions' => -$panelDeductions, 'total' => $income],
             'direct_costs' => [
                 'doctor_opd_share' => round($opdShare, 2),
                 'referral_commission' => round($refShare + $labShare, 2),

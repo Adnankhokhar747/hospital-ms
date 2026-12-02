@@ -60,9 +60,12 @@ class OpdService
 
         $feeInfo = $this->feeFor($doctor, $patient, $date);
         $fee = isset($data['fee']) ? (float) $data['fee'] : $feeInfo['fee'];
-        $discount = min((float) ($data['discount'] ?? 0), $fee);
+        $panel = ! empty($data['bill_to_panel']) ? app(PanelService::class)->panelFor($patient) : null;
+        // panel patients get the agreed panel discount unless a discount was entered
+        $discount = $panel && empty($data['discount']) ? round($fee * (float) $panel->discount_percent / 100, 2) : (float) ($data['discount'] ?? 0);
+        $discount = min($discount, $fee);
         $net = round($fee - $discount, 2);
-        $paid = min((float) ($data['paid_amount'] ?? $net), $net);
+        $paid = min((float) ($data['paid_amount'] ?? ($panel ? 0 : $net)), $net);
 
         $referrer = ! empty($data['referred_by_id']) ? Doctor::findOrFail($data['referred_by_id']) : null;
         if ($referrer && $referrer->id === $doctor->id) {
@@ -71,7 +74,7 @@ class OpdService
 
         for ($attempt = 1; ; $attempt++) {
             try {
-                return DB::transaction(function () use ($doctor, $patient, $date, $feeInfo, $fee, $discount, $net, $paid, $referrer, $data, $userId) {
+                return DB::transaction(function () use ($doctor, $patient, $date, $feeInfo, $fee, $discount, $net, $paid, $referrer, $panel, $data, $userId) {
                     $todayQuery = Visit::where('doctor_id', $doctor->id)->where('visit_date', $date)->lockForUpdate();
 
                     if ($doctor->daily_token_limit) {
@@ -101,6 +104,7 @@ class OpdService
                         'status' => 'waiting',
                         'complaint' => $data['complaint'] ?? null,
                         'created_by' => $userId,
+                        'panel_id' => $panel?->id,
                     ]);
 
                     $this->ledger($visit, 'charge', "OPD {$feeInfo['visit_type']} - {$doctor->displayName()} (Token #{$tokenNo})", debit: $fee, userId: $userId);
@@ -112,12 +116,16 @@ class OpdService
                             method: $data['payment_method'] ?? 'cash', reference: $data['reference_no'] ?? null);
                     }
 
+                    if ($panel) {
+                        app(PanelService::class)->bill($panel, $patient, $visit, 'opd', $net - $paid, "OPD token #{$tokenNo} {$doctor->displayName()}", $userId);
+                    }
+
                     AuditLog::record('visit.created', $visit, ['token' => $tokenNo, 'net' => $net, 'discount' => $discount]);
 
                     // payment method is kept on the ledger entry; echo it back so the token slip can show it
                     $visit->setAttribute('payment_method', $paid > 0 ? ($data['payment_method'] ?? 'cash') : null);
 
-                    return $visit->load('patient', 'doctor', 'referredBy', 'creator:id,name');
+                    return $visit->load('patient', 'doctor', 'referredBy', 'creator:id,name', 'panel:id,name');
                 });
             } catch (QueryException $e) {
                 // Two receptionists booked the same token at the same moment: retry with the next number.
@@ -139,6 +147,7 @@ class OpdService
             $visit->update(['status' => 'cancelled']);
 
             $this->ledger($visit, 'cancel', "OPD token #{$visit->token_no} cancelled".($reason ? ": {$reason}" : ''), credit: (float) $visit->net_amount, userId: $userId);
+            app(PanelService::class)->reverse($visit, $userId);
             if ((float) $visit->paid_amount > 0) {
                 $this->ledger($visit, 'refund', 'OPD fee refunded', debit: (float) $visit->paid_amount, userId: $userId, method: 'cash');
             }

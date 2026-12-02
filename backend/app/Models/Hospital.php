@@ -11,13 +11,31 @@ class Hospital extends Model
         'name', 'code', 'phone', 'email', 'address', 'logo_path', 'status',
         'subscription_expires_at', 'modules', 'max_doctors', 'max_patients',
         'max_employees', 'max_users', 'notes',
-        'plan_id', 'billing_price', 'billing_months', 'subscription_started_at',
+        'plan_id', 'billing_price', 'billing_months', 'subscription_started_at', 'settings',
     ];
+
+    /** Hospital-level preferences the hospital admin controls (slips, idle logout). */
+    public const SETTING_DEFAULTS = [
+        'slip_language' => 'en', // en | ur | both
+        'slip_footer' => null,
+        'idle_minutes' => 30, // auto logout after inactivity, 0 = never
+    ];
+
+    public function setting(string $key): mixed
+    {
+        return ($this->settings ?? [])[$key] ?? self::SETTING_DEFAULTS[$key] ?? null;
+    }
+
+    public function allSettings(): array
+    {
+        return array_merge(self::SETTING_DEFAULTS, array_intersect_key($this->settings ?? [], self::SETTING_DEFAULTS));
+    }
 
     protected function casts(): array
     {
         return [
             'modules' => 'array',
+            'settings' => 'array',
             'subscription_expires_at' => 'date:Y-m-d',
             'max_doctors' => 'integer',
             'max_patients' => 'integer',

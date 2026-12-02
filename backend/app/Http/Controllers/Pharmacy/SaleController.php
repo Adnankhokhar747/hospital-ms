@@ -41,6 +41,8 @@ class SaleController extends Controller
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['nullable', Rule::in(config('hms.payment_methods'))],
             'reference_no' => ['nullable', 'string', 'max:100'],
+            'bill_to_panel' => ['nullable', 'boolean'],
+            'prescription_id' => ['nullable', 'integer'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.medicine_id' => ['required', 'integer'],
             'items.*.qty' => ['required', 'integer', 'min:1'],

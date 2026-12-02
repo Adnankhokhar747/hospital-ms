@@ -33,6 +33,7 @@ export function PatientPicker({ patient, onChange }: { patient: Patient | null; 
               {patient.mr_no} · {patient.phone || 'no phone'} · <span className="capitalize">{patient.gender ?? ''}</span> {patient.age ? `${patient.age}y` : ''}
             </div>
             {patient.guardian_name && <div className="text-xs text-slate-600">S/o, W/o: {patient.guardian_name}</div>}
+            {patient.panel && <div className="text-xs font-medium text-violet-700">Panel: {patient.panel.name}{patient.panel_member_no ? ` · #${patient.panel_member_no}` : ''}</div>}
           </div>
           <button className="rounded p-1 hover:bg-white" onClick={() => { onChange(null); setSearch('') }} aria-label="Change patient">
             <X size={16} />

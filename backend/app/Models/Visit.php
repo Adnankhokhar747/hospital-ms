@@ -14,7 +14,7 @@ class Visit extends Model
     protected $fillable = [
         'hospital_id', 'patient_id', 'doctor_id', 'referred_by_id', 'visit_date', 'token_no', 'visit_type',
         'fee', 'discount', 'net_amount', 'paid_amount', 'doctor_share', 'referral_share', 'status',
-        'complaint', 'created_by',
+        'complaint', 'created_by', 'panel_id',
     ];
 
     protected function casts(): array
@@ -43,6 +43,16 @@ class Visit extends Model
     public function referredBy(): BelongsTo
     {
         return $this->belongsTo(Doctor::class, 'referred_by_id');
+    }
+
+    public function panel(): BelongsTo
+    {
+        return $this->belongsTo(Panel::class);
+    }
+
+    public function prescription(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Prescription::class);
     }
 
     public function creator(): BelongsTo

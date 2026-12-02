@@ -1,9 +1,15 @@
 import { Printer } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import type { ReactNode } from 'react'
 import { money } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { LabOrder } from '../lib/lab'
 import { Modal } from './ui'
 import { printDoc } from '../lib/print'
+import { useSlip } from '../lib/slip'
+
+/** Link the patient opens from the QR code (public, no login). */
+export const reportUrl = (token?: string) => (token ? `${window.location.origin}/report/${token}` : '')
 
 /** 80mm thermal receipt for a lab booking. */
 export function LabReceipt({ order, onClose }: { order: LabOrder; onClose: () => void }) {
@@ -11,6 +17,8 @@ export function LabReceipt({ order, onClose }: { order: LabOrder; onClose: () =>
   const h = user?.hospital
   const due = Number(order.net_amount) - Number(order.paid_amount)
   const line = <div className="my-2 border-t border-dashed border-black" />
+  const { t, note, footer } = useSlip()
+  const url = reportUrl(order.public_token)
 
   return (
     <Modal open title={`Lab order ${order.order_no}`} onClose={onClose}>
@@ -19,27 +27,34 @@ export function LabReceipt({ order, onClose }: { order: LabOrder; onClose: () =>
           <div className="text-[15px] font-bold">{h?.name}</div>
           {h?.address && <div>{h.address}</div>}
           {h?.phone && <div>Ph: {h.phone}</div>}
-          <div className="mt-1 font-bold">LABORATORY RECEIPT</div>
+          <div className="mt-1 font-bold">{t('LABORATORY RECEIPT')}</div>
         </div>
         {line}
-        <Row k="Order #" v={order.order_no} />
-        <Row k="MR #" v={order.patient.mr_no} />
-        <Row k="Patient" v={order.patient.name} />
-        {(order.patient.age || order.patient.gender) && <Row k="Age/Sex" v={`${order.patient.age ?? '—'} / ${order.patient.gender ? order.patient.gender[0].toUpperCase() : '—'}`} />}
-        {order.patient.phone && <Row k="Phone" v={order.patient.phone} />}
-        <Row k="Date" v={new Date(order.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })} />
-        {order.referred_by && <Row k="Ref by" v={order.referred_by.name} />}
+        <Row k={t('Order #')} v={order.order_no} />
+        <Row k={t('MR #')} v={order.patient.mr_no} />
+        <Row k={t('Patient')} v={order.patient.name} />
+        {(order.patient.age || order.patient.gender) && <Row k={t('Age/Sex')} v={`${order.patient.age ?? '—'} / ${order.patient.gender ? order.patient.gender[0].toUpperCase() : '—'}`} />}
+        {order.patient.phone && <Row k={t('Phone')} v={order.patient.phone} />}
+        <Row k={t('Date')} v={new Date(order.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })} />
+        {order.referred_by && <Row k={t('Ref by')} v={order.referred_by.name} />}
         {line}
         {order.items.map((i) => <Row key={i.id} k={i.test_name} v={money(i.price)} />)}
         {line}
-        <Row k="Total" v={money(order.gross)} />
-        {Number(order.discount) > 0 && <Row k="Discount" v={`-${money(order.discount)}`} />}
-        <Row k="Net" v={money(order.net_amount)} bold />
-        <Row k="Paid" v={money(order.paid_amount)} />
-        {due > 0 && <Row k="Balance" v={money(due)} bold />}
-        {order.creator && <Row k="Booked by" v={order.creator.name} />}
+        <Row k={t('Total')} v={money(order.gross)} />
+        {Number(order.discount) > 0 && <Row k={t('Discount')} v={`-${money(order.discount)}`} />}
+        <Row k={t('Net')} v={money(order.net_amount)} bold />
+        <Row k={t('Paid')} v={money(order.paid_amount)} />
+        {due > 0 && (order.panel ? <Row k={<>{t('Billed to')} {order.panel.name}</>} v={money(due)} bold /> : <Row k={t('Balance')} v={money(due)} bold />)}
+        {order.creator && <Row k={t('Booked by')} v={order.creator.name} />}
         {line}
-        <div className="text-center text-[11px]">Collect your report with this receipt.</div>
+        <div className="text-center text-[11px]">{note('lab_note')}</div>
+        {url && (
+          <div className="mt-2 flex flex-col items-center gap-1">
+            <QRCodeSVG value={url} size={96} level="M" marginSize={0} />
+            <div className="text-center text-[10px]">{note('scan_note')}</div>
+          </div>
+        )}
+        {footer && <div className="mt-1 text-center text-[11px]">{footer}</div>}
       </div>
       <PrintButtons onClose={onClose} />
     </Modal>
@@ -98,8 +113,16 @@ export function LabReport({ order, onClose }: { order: LabOrder; onClose: () => 
           <div className="mt-4 text-xs text-slate-600">Pending: {pending.map((i) => i.test_name).join(', ')}</div>
         )}
 
-        <div className="mt-12 flex justify-between text-xs">
-          <div>Printed: {new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div>
+        <div className="mt-12 flex items-end justify-between gap-4 text-xs">
+          <div>
+            {order.public_token && (
+              <div className="mb-2 flex items-center gap-2">
+                <QRCodeSVG value={reportUrl(order.public_token)} size={64} level="M" marginSize={0} />
+                <div className="text-[10px] leading-tight text-slate-600">Scan to verify / view<br />this report online</div>
+              </div>
+            )}
+            <div>Printed: {new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div>
+          </div>
           <div className="w-48 border-t border-black pt-1 text-center">Verified by {verifiers.join(', ')}</div>
         </div>
         <div className="mt-3 text-center text-[10px] text-slate-500">This report is electronically verified. Please correlate clinically.</div>
@@ -109,7 +132,7 @@ export function LabReport({ order, onClose }: { order: LabOrder; onClose: () => 
   )
 }
 
-function Row({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
+function Row({ k, v, bold }: { k: ReactNode; v: string; bold?: boolean }) {
   return (
     <div className={`flex justify-between gap-2 ${bold ? 'font-bold' : ''}`}>
       <span>{k}</span>

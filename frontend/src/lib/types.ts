@@ -34,8 +34,15 @@ export type AuthUser = {
   role: string
   is_super_admin: boolean
   modules: string[]
-  hospital: { id: number; name: string; code: string; phone: string | null; address: string | null; subscription_expires_at: string | null } | null
+  hospital: {
+    id: number; name: string; code: string; phone: string | null; address: string | null; subscription_expires_at: string | null
+    settings?: HospitalSettings
+  } | null
 }
+
+export type HospitalSettings = { slip_language: 'en' | 'ur' | 'both'; slip_footer: string | null; idle_minutes: number }
+
+export type PanelRef = { id: number; name: string; discount_percent?: string }
 
 export type Doctor = {
   id: number
@@ -73,6 +80,9 @@ export type Patient = {
   blood_group: string | null
   address: string | null
   created_at: string
+  panel_id?: number | null
+  panel_member_no?: string | null
+  panel?: PanelRef | null
 }
 
 export type Visit = {
@@ -94,6 +104,8 @@ export type Visit = {
   referred_by: Pick<Doctor, 'id' | 'name'> | null
   creator?: { id: number; name: string } | null
   payment_method?: string | null
+  panel?: PanelRef | null
+  has_prescription?: boolean
 }
 
 export type LedgerRow = {

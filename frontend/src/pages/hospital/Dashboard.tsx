@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
 import { Link } from 'react-router'
 import { PageHeader, Stat, UsageBar } from '../../components/ui'
 import { api, money } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import type { Usage } from '../../lib/types'
 
+const DashboardCharts = lazy(() => import('../../components/DashboardCharts'))
+
 type Dash = {
   usage: Usage
-  today: { tokens: number; waiting: number; completed: number; cancelled: number; new_patients: number; collection: number; lab_orders: number; lab_pending: number }
+  today: { tokens: number; waiting: number; completed: number; cancelled: number; new_patients: number; collection: number; lab_orders: number; lab_pending: number; admitted?: number; beds_free?: number; rx_today?: number }
   last_7_days: { date: string; tokens: number; collection: number }[]
 }
 
@@ -48,6 +51,13 @@ export default function HospitalDashboard() {
             <Stat label="Lab orders today" value={data?.today.lab_orders ?? '—'} />
             <Stat label="Lab reports pending" value={<Link to="/app/lab" className="hover:text-brand-700">{data?.today.lab_pending ?? '—'}</Link>} hint="Not yet verified (all days)" />
           </>
+        )}
+        {hasModule('ipd') && (
+          <Stat label="Admitted (IPD)" value={<Link to="/app/ipd" className="hover:text-brand-700">{data?.today.admitted ?? '—'}</Link>}
+            hint={<Link to="/app/ipd/beds" className="hover:text-brand-700">{data?.today.beds_free ?? 0} beds free</Link>} />
+        )}
+        {hasModule('opd') && data?.today.rx_today !== undefined && (
+          <Stat label="Prescriptions today" value={data.today.rx_today} />
         )}
         {fin.data && (
           <Stat label="This month profit / loss" value={<Link to="/app/finance/profit-loss" className={fin.data.net_profit >= 0 ? 'text-emerald-600' : 'text-red-600'}>Rs {money(fin.data.net_profit)}</Link>}
@@ -98,6 +108,11 @@ export default function HospitalDashboard() {
           )}
         </div>
       </div>
+      {(user?.role === 'hospital_admin' || user?.role === 'accountant') && (
+        <Suspense fallback={<div className="card mt-6 p-6 text-sm text-slate-500">Loading charts…</div>}>
+          <DashboardCharts hasModule={hasModule} />
+        </Suspense>
+      )}
     </>
   )
 }

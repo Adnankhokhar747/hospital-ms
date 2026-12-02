@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Monitor, Printer } from 'lucide-react'
+import { FilePenLine, FileText, Monitor, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { TokenSlip } from '../../components/TokenSlip'
@@ -33,6 +33,7 @@ export default function Queue() {
   })
 
   const canCancel = ['hospital_admin', 'accountant', 'receptionist'].includes(user?.role ?? '')
+  const canPrescribe = ['hospital_admin', 'doctor'].includes(user?.role ?? '')
   const rows = visits.data ?? []
   const active = rows.filter((v) => v.status !== 'cancelled')
 
@@ -75,6 +76,7 @@ export default function Queue() {
                 <td>
                   <Link to={`/app/patients/${v.patient.id}`} className="font-medium hover:text-brand-700">{v.patient.name}</Link>
                   <div className="text-xs text-slate-500">{v.patient.mr_no} · {v.patient.phone}</div>
+                  {v.panel && <div className="text-[11px] font-medium text-violet-700">Panel: {v.panel.name}</div>}
                 </td>
                 <td>{v.doctor.name}</td>
                 <td><Badge value={v.visit_type} /></td>
@@ -83,6 +85,14 @@ export default function Queue() {
                 <td className="text-right">{money(v.paid_amount)}</td>
                 <td><Badge value={v.status} /></td>
                 <td className="whitespace-nowrap text-right">
+                  {v.status !== 'cancelled' && canPrescribe && (
+                    <Link to={`/app/visits/${v.id}/consult`} className={`btn px-2 py-1 text-xs ${v.has_prescription ? 'btn-light' : 'btn-primary'}`} title="Write prescription">
+                      <FilePenLine size={13} /> {v.has_prescription ? 'Rx' : 'Prescribe'}
+                    </Link>
+                  )}
+                  {v.has_prescription && !canPrescribe && (
+                    <Link to={`/app/visits/${v.id}/consult`} className="btn-light btn px-2 py-1 text-xs" title="View / print prescription"><FileText size={13} /> Rx</Link>
+                  )}
                   {v.status === 'waiting' && (
                     <button className="btn-light btn px-2 py-1 text-xs" onClick={() => setVisitStatus.mutate({ id: v.id, status: 'in_progress' })}>Call in</button>
                   )}

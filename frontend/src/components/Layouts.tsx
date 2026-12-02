@@ -2,13 +2,15 @@ import {
   Activity, BarChart3, Building2, ChevronDown, ClipboardList, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Pill, Sun,
   Stethoscope, Ticket, UserCog, Users as UsersIcon, HandCoins, TestTube, ListChecks, ShoppingCart, Receipt, Truck, PackagePlus, PieChart,
   IdCard, CalendarCheck, CalendarOff, Wallet, Coins, Settings2, FileBarChart, ReceiptText, TrendingUp, X, Armchair, CreditCard, Layers, FileText, AlertTriangle,
+  BedDouble, BedSingle, Building, KeyRound, ScrollText, ShieldCheck, ClipboardPlus,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { matchPath, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../lib/auth'
 import { setPrintHospital } from '../lib/print'
 import { useTheme } from '../lib/theme'
+import { ChangePasswordModal, IdleLogout } from './Security'
 
 type Link = { to: string; label: string; icon: LucideIcon; end?: boolean; roles?: string[] }
 type Group = { key: string; label: string; icon: LucideIcon; links: Link[] }
@@ -41,6 +43,12 @@ function Shell({ entries, title, subtitle }: { entries: Entry[]; title: string; 
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  const [pwd, setPwd] = useState(false)
+  const idleMinutes = user?.hospital?.settings?.idle_minutes ?? 30
+  const idleLogout = useCallback(async () => {
+    try { sessionStorage.setItem('hms_idle', '1') } catch { /* ignore */ }
+    await logout(); navigate('/login?idle=1')
+  }, [logout, navigate])
 
   // accordion: only one section open at a time; the section of the current page opens itself
   const activeGroup = entries.filter(isGroup).find((g) => g.links.some((l) => isActive(l, pathname)))?.key ?? null
@@ -105,6 +113,9 @@ function Shell({ entries, title, subtitle }: { entries: Entry[]; title: string; 
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
+            <button className="btn-light btn h-9 px-2.5" onClick={() => setPwd(true)} aria-label="Change password" title="Change password">
+              <KeyRound size={16} />
+            </button>
             <div className="min-w-0 text-right leading-tight">
               <div className="truncate text-sm font-medium">{user?.name}</div>
               <div className="text-[11px] capitalize text-slate-500">{user?.role.replaceAll('_', ' ')}</div>
@@ -125,6 +136,8 @@ function Shell({ entries, title, subtitle }: { entries: Entry[]; title: string; 
           <Outlet />
         </main>
       </div>
+      {pwd && <ChangePasswordModal onClose={() => setPwd(false)} />}
+      <IdleLogout minutes={idleMinutes} onLogout={idleLogout} />
     </div>
   )
 }
@@ -188,6 +201,7 @@ export function HospitalLayout() {
       { to: '/app/queue', label: "Today's Tokens", icon: ClipboardList, roles: ['receptionist', 'doctor'] },
       { to: '/app/patients', label: 'Patients', icon: UsersIcon, roles: ['receptionist', 'doctor', 'accountant'] },
       { to: '/app/doctors', label: 'Doctors', icon: Stethoscope, roles: ['receptionist', 'accountant'] },
+      { to: '/app/prescriptions', label: 'Prescriptions', icon: ClipboardPlus, roles: ['receptionist', 'doctor'] },
     )
     if (hasModule('doctor_share')) {
       links.push({ to: '/app/my-earnings', label: 'My Earnings', icon: HandCoins, roles: ['doctor'] })
@@ -195,6 +209,11 @@ export function HospitalLayout() {
     }
     groups.push({ key: 'opd', label: 'OPD', icon: Stethoscope, links: links.filter((l) => role !== ADMIN || l.to !== '/app/my-earnings') })
   }
+  if (hasModule('ipd')) groups.push({ key: 'ipd', label: 'Indoor (IPD)', icon: BedDouble, links: [
+    { to: '/app/ipd', label: 'Admissions', icon: BedSingle, end: true, roles: ['receptionist', 'doctor', 'accountant'] },
+    { to: '/app/ipd/beds', label: 'Bed Board', icon: BedDouble, roles: ['receptionist', 'doctor', 'accountant'] },
+    { to: '/app/ipd/setup', label: 'Wards & Beds', icon: Settings2, roles: [] },
+  ] })
   if (hasModule('laboratory')) groups.push({ key: 'lab', label: 'Laboratory', icon: FlaskConical, links: [
     { to: '/app/lab/new', label: 'Lab Booking', icon: TestTube, roles: ['receptionist', 'lab'] },
     { to: '/app/lab', label: 'Lab Worklist', icon: FlaskConical, end: true, roles: ['receptionist', 'lab', 'accountant'] },
@@ -202,6 +221,7 @@ export function HospitalLayout() {
   ] })
   if (hasModule('pharmacy')) groups.push({ key: 'pharmacy', label: 'Medical Store', icon: Pill, links: [
     { to: '/app/pharmacy/pos', label: 'Medicine POS', icon: ShoppingCart, roles: ['pharmacist'] },
+    { to: '/app/pharmacy/prescriptions', label: 'Prescriptions', icon: ClipboardPlus, roles: ['pharmacist'] },
     { to: '/app/pharmacy/sales', label: 'Medicine Sales', icon: Receipt, roles: ['pharmacist', 'accountant'] },
     { to: '/app/pharmacy/medicines', label: 'Medicines & Stock', icon: Pill, roles: ['pharmacist', 'accountant'] },
     { to: '/app/pharmacy/purchases', label: 'Purchases', icon: PackagePlus, roles: ['pharmacist', 'accountant'] },
@@ -228,10 +248,18 @@ export function HospitalLayout() {
     if (links.length === 1) entries.push(links[0]) // no point in a dropdown with one link
     else if (links.length) entries.push({ ...g, links })
   }
+  if (hasModule('panels') && (role === ADMIN || role === 'accountant')) entries.push({ to: '/app/panels', label: 'Panels & Insurance', icon: Building })
   if (hasModule('assets') && (role === ADMIN || role === 'accountant')) entries.push({ to: '/app/assets', label: 'Assets & Equipment', icon: Armchair })
   if (hasModule('reports')) entries.push({ to: '/app/reports', label: 'Reports', icon: BarChart3 })
-  if (role === ADMIN) entries.push({ to: '/app/users', label: 'Users & Roles', icon: UserCog })
-  if (role === ADMIN || role === 'accountant') entries.push({ to: '/app/subscription', label: 'Subscription', icon: CreditCard })
+  const admin: Link[] = []
+  if (role === ADMIN) admin.push(
+    { to: '/app/users', label: 'Users & Roles', icon: UserCog },
+    { to: '/app/settings', label: 'Hospital Settings', icon: Settings2 },
+    { to: '/app/activity', label: 'Activity Log', icon: ScrollText },
+  )
+  if (role === ADMIN || role === 'accountant') admin.push({ to: '/app/subscription', label: 'Subscription', icon: CreditCard })
+  if (admin.length === 1) entries.push(admin[0])
+  else if (admin.length) entries.push({ key: 'admin', label: 'Administration', icon: ShieldCheck, links: admin })
 
   return <Shell title={user.hospital?.name ?? 'Hospital'} subtitle={`Code: ${user.hospital?.code ?? ''}`} entries={entries} />
 }

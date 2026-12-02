@@ -5,6 +5,9 @@ import { Link, useParams } from 'react-router'
 import { useAuth } from '../../lib/auth'
 import type { LabOrder } from '../../lib/lab'
 import type { Sale } from '../../lib/pharmacy'
+import type { Prescription } from '../../lib/clinical'
+import { fmtDateTime, type Admission } from '../../lib/ipd'
+import { PrescriptionModal } from '../../components/PrescriptionPrint'
 import { PatientForm } from '../../components/PatientForm'
 import { Alert, Badge, Empty, Field, Modal, PageHeader, Stat } from '../../components/ui'
 import { api, errorMessage, money } from '../../lib/api'
@@ -70,6 +73,8 @@ export default function PatientDetail() {
       </div>
 
       {hasModule('opd') && <PatientVisits patientId={p.id} />}
+      {hasModule('opd') && <PatientPrescriptions patientId={p.id} />}
+      {hasModule('ipd') && <PatientAdmissions patientId={p.id} />}
       {hasModule('laboratory') && <PatientLabHistory patientId={p.id} />}
       {hasModule('pharmacy') && <PatientMedicineBills patientId={p.id} />}
 
@@ -250,5 +255,64 @@ function PaymentForm({ patientId, balance, onClose, onSaved }: { patientId: numb
         </div>
       </form>
     </Modal>
+  )
+}
+
+function PatientPrescriptions({ patientId }: { patientId: number }) {
+  const [view, setView] = useState<Prescription | null>(null)
+  const { data } = useQuery({
+    queryKey: ['prescriptions', 'patient', patientId],
+    queryFn: () => api.get<Prescription[]>('/prescriptions', { params: { patient_id: patientId } }).then((r) => r.data),
+  })
+  if (!data?.length) return null
+  return (
+    <div className="card print-area mt-6 overflow-x-auto">
+      <div className="border-b border-slate-200 p-4 font-semibold">Prescriptions</div>
+      <table className="table">
+        <thead><tr><th>Rx #</th><th>Date</th><th>Doctor</th><th>Diagnosis</th><th>Medicines</th><th className="print:hidden" /></tr></thead>
+        <tbody>
+          {data.map((rx) => (
+            <tr key={rx.id}>
+              <td className="whitespace-nowrap font-mono text-xs">{rx.rx_no}</td>
+              <td className="whitespace-nowrap">{rx.created_at.slice(0, 10)}</td>
+              <td className="text-sm">{rx.doctor?.name}</td>
+              <td className="text-xs">{rx.diagnosis ?? ''}</td>
+              <td className="max-w-xs text-xs">{rx.items.map((i) => i.name).join(', ') || '—'}</td>
+              <td className="text-right print:hidden"><button className="btn-light btn px-2 py-1 text-xs" onClick={() => setView(rx)}>View</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {view && <PrescriptionModal rx={view} onClose={() => setView(null)} />}
+    </div>
+  )
+}
+
+function PatientAdmissions({ patientId }: { patientId: number }) {
+  const { data } = useQuery({
+    queryKey: ['admissions', 'patient', patientId],
+    queryFn: () => api.get<Admission[]>('/ipd/admissions', { params: { patient_id: patientId, status: 'all' } }).then((r) => r.data),
+  })
+  if (!data?.length) return null
+  return (
+    <div className="card print-area mt-6 overflow-x-auto">
+      <div className="border-b border-slate-200 p-4 font-semibold">Admissions (IPD)</div>
+      <table className="table">
+        <thead><tr><th>Admission</th><th>Admitted</th><th>Discharged</th><th>Ward / bed</th><th>Diagnosis</th><th className="text-right">Bill</th><th>Status</th></tr></thead>
+        <tbody>
+          {data.map((a) => (
+            <tr key={a.id}>
+              <td><Link to={`/app/ipd/${a.id}`} className="font-mono text-xs font-medium hover:text-brand-700">{a.admission_no}</Link></td>
+              <td className="whitespace-nowrap text-xs">{fmtDateTime(a.admitted_at)}</td>
+              <td className="whitespace-nowrap text-xs">{fmtDateTime(a.discharged_at)}</td>
+              <td className="text-xs">{a.bed ? `${a.bed.ward?.name ?? ''} · ${a.bed.bed_no}` : '—'}</td>
+              <td className="text-xs">{a.final_diagnosis ?? a.provisional_diagnosis ?? ''}</td>
+              <td className="text-right">{a.bill ? money(a.bill.net) : ''}</td>
+              <td><Badge value={a.status} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

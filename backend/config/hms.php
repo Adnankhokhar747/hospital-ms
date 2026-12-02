@@ -6,7 +6,9 @@ return [
     | key => label. Frontend menu and API middleware both use these keys.
     */
     'modules' => [
-        'opd' => 'Reception / OPD & Tokens',
+        'opd' => 'Reception / OPD, Tokens & Prescriptions',
+        'ipd' => 'Indoor / Admissions (IPD)',
+        'panels' => 'Panel / Corporate & Insurance Billing',
         'doctor_share' => 'Doctor Share & Referrals',
         'laboratory' => 'Laboratory',
         'pharmacy' => 'Medical Store / Pharmacy',
@@ -29,11 +31,11 @@ return [
 
     // Which modules each role may use (hospital_admin gets all enabled modules).
     'role_modules' => [
-        'receptionist' => ['opd', 'laboratory', 'reports'], // books lab tests; results are lab/admin only
-        'doctor' => ['opd', 'doctor_share'], // doctor sees only his own earnings
+        'receptionist' => ['opd', 'ipd', 'laboratory', 'reports'], // books lab tests; results are lab/admin only
+        'doctor' => ['opd', 'ipd', 'doctor_share'], // doctor sees only his own patients / earnings
         'lab' => ['laboratory'],
         'pharmacist' => ['pharmacy'],
-        'accountant' => ['opd', 'laboratory', 'pharmacy', 'doctor_share', 'reports', 'hrm', 'finance', 'assets'], // hrm: pays salaries & advances, read-only otherwise
+        'accountant' => ['opd', 'laboratory', 'pharmacy', 'doctor_share', 'reports', 'hrm', 'finance', 'assets', 'ipd', 'panels'], // hrm: pays salaries & advances, read-only otherwise
         'hr' => ['hrm'],
     ],
 

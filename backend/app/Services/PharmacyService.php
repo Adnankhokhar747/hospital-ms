@@ -199,9 +199,11 @@ class PharmacyService
     public function sell(array $data, int $userId): PharmacySale
     {
         $patient = ! empty($data['patient_id']) ? Patient::findOrFail($data['patient_id']) : null;
+        $panel = $patient && ! empty($data['bill_to_panel']) ? app(PanelService::class)->panelFor($patient) : null;
+        $prescription = ! empty($data['prescription_id']) ? \App\Models\Prescription::findOrFail($data['prescription_id']) : null;
         $medicines = Medicine::whereIn('id', collect($data['items'])->pluck('medicine_id'))->get()->keyBy('id');
 
-        return DocNumber::retry(fn () => DB::transaction(function () use ($data, $userId, $patient, $medicines) {
+        return DocNumber::retry(fn () => DB::transaction(function () use ($data, $userId, $patient, $panel, $prescription, $medicines) {
             // allocate each requested quantity over batches, FEFO
             $lines = [];
             foreach (collect($data['items'])->groupBy('medicine_id') as $medicineId => $rows) {
@@ -222,9 +224,10 @@ class PharmacyService
             }
 
             $gross = round(collect($lines)->sum(fn ($l) => $l[2] * (float) $l[1]->sale_price), 2);
-            $discount = round(min((float) ($data['discount'] ?? 0), $gross), 2);
+            $discount = $panel && empty($data['discount']) ? round($gross * (float) $panel->discount_percent / 100, 2) : (float) ($data['discount'] ?? 0);
+            $discount = round(min($discount, $gross), 2);
             $net = round($gross - $discount, 2);
-            $paid = $patient ? round(min((float) ($data['paid_amount'] ?? $net), $net), 2) : $net; // walk-in pays in full
+            $paid = $patient ? round(min((float) ($data['paid_amount'] ?? ($panel ? 0 : $net)), $net), 2) : $net; // walk-in pays in full
             $method = $data['payment_method'] ?? 'cash';
             if ($paid > 0 && $method !== 'cash' && empty($data['reference_no'])) {
                 throw ValidationException::withMessages(['reference_no' => 'Reference / transaction # is required for non-cash payments.']);
@@ -235,7 +238,8 @@ class PharmacyService
                 'patient_id' => $patient?->id,
                 'customer_name' => $patient ? $patient->name : ($data['customer_name'] ?? null),
                 'customer_phone' => $patient ? $patient->phone : ($data['customer_phone'] ?? null),
-                'doctor_id' => $data['doctor_id'] ?? null,
+                'doctor_id' => $data['doctor_id'] ?? $prescription?->doctor_id,
+                'panel_id' => $panel?->id,
                 'sale_date' => today()->toDateString(),
                 'gross' => $gross,
                 'discount' => $discount,
@@ -271,11 +275,15 @@ class PharmacyService
                 if ($paid > 0) {
                     $this->ledger($sale, 'payment', 'Pharmacy payment received', credit: $paid, userId: $userId, method: $method, reference: $data['reference_no'] ?? null);
                 }
+                if ($panel) {
+                    app(PanelService::class)->bill($panel, $patient, $sale, 'pharmacy', $net - $paid, "Medicines {$sale->sale_no}", $userId);
+                }
             }
+            $prescription?->update(['pharmacy_sale_id' => $sale->id]);
 
             AuditLog::record('pharmacy_sale.created', $sale, ['net' => $net, 'discount' => $discount]);
 
-            return $sale->load('items', 'patient:id,mr_no,name,phone', 'doctor:id,name');
+            return $sale->load('items', 'patient:id,mr_no,name,phone', 'doctor:id,name', 'panel:id,name');
         }));
     }
 
@@ -329,6 +337,10 @@ class PharmacyService
                 $this->ledger($sale, 'return', "Medicines returned {$ret->return_no}", credit: round($amount, 2), userId: $userId);
                 if ($refund > 0) {
                     $this->ledger($sale, 'refund', 'Pharmacy refund', debit: $refund, userId: $userId, method: 'cash');
+                }
+                // the unpaid part of a panel bill sits with the panel: reduce the panel's bill instead
+                if ($sale->panel_id && $amount - $refund > 0) {
+                    app(PanelService::class)->reverse($sale, $userId, "Returned {$ret->return_no}", $amount - $refund);
                 }
             }
             AuditLog::record('pharmacy_return.created', $ret, ['amount' => $amount, 'refund' => $refund]);

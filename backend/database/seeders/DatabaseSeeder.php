@@ -229,6 +229,8 @@ IBAN: PK00DEMO0000000000000000"] as $k => $v) {
             }
         }
 
+        $this->seedClinical($hospital);
+
         Tenant::set(null);
 
         // Two more hospitals so the platform billing screens show "expiring" and "expired"
@@ -257,6 +259,98 @@ IBAN: PK00DEMO0000000000000000"] as $k => $v) {
                     'payment_date' => $m->copy()->startOfMonth()->addDays(2)->min(today())->toDateString()], $super->id);
             }
             $billing->createInvoice($hospital->fresh('plan'), [], $super->id); // next month, unpaid
+        }
+    }
+
+    /** IPD wards / beds, panels, demo patients with 45 days of OPD history (for dashboard charts), a prescription and an admission. */
+    private function seedClinical(Hospital $hospital): void
+    {
+        $hospital->update(['settings' => array_merge($hospital->settings ?? [], ['slip_language' => 'both', 'slip_footer' => 'اللہ آپ کو صحت دے — OPD 9am to 9pm'])]);
+        if (\App\Models\Ward::exists()) {
+            return;
+        }
+        $admin = User::where('email', 'admin@demo.test')->first();
+        $reception = User::where('email', 'reception@demo.test')->first();
+
+        foreach ([['General Ward (Male)', 'general', 'GM-', 6, 1500], ['General Ward (Female)', 'general', 'GF-', 6, 1500],
+            ['Private Rooms', 'private', 'PR-', 4, 5000], ['ICU', 'icu', 'ICU-', 3, 12000]] as [$name, $type, $prefix, $n, $rate]) {
+            $ward = \App\Models\Ward::create(['name' => $name, 'type' => $type, 'is_active' => true]);
+            for ($i = 1; $i <= $n; $i++) {
+                \App\Models\Bed::create(['ward_id' => $ward->id, 'bed_no' => $prefix.$i, 'daily_rate' => $rate, 'status' => 'available']);
+            }
+        }
+
+        $panel = \App\Models\Panel::create(['name' => 'Fauji Fertilizer Co. (Staff)', 'type' => 'company', 'contact_person' => 'HR Manager',
+            'phone' => '042-1234567', 'discount_percent' => 10, 'credit_limit' => 500000, 'is_active' => true]);
+        \App\Models\Panel::create(['name' => 'State Life Insurance', 'type' => 'insurance', 'discount_percent' => 15, 'credit_limit' => 1000000, 'is_active' => true]);
+
+        $opd = app(\App\Services\OpdService::class);
+        $people = [
+            ['Muhammad Aslam', 'Ghulam Rasool', 'male', 45, '0301-2223344', $panel->id, 'FFC-10231'],
+            ['Fatima Bibi', 'Muhammad Aslam', 'female', 38, '0301-2223345', null, null],
+            ['Ali Hassan', 'Hassan Raza', 'male', 8, '0321-5556677', null, null],
+            ['Ayesha Noor', 'Noor Ahmed', 'female', 27, '0333-8889900', $panel->id, 'FFC-20877'],
+            ['Imran Shah', 'Akbar Shah', 'male', 60, '0345-1112233', null, null],
+            ['Zainab Akhtar', 'Akhtar Ali', 'female', 52, '0300-4445566', null, null],
+            ['Bilal Ahmed', 'Rashid Ahmed', 'male', 31, '0312-7778899', null, null],
+            ['Sana Javed', 'Javed Iqbal', 'female', 24, '0302-3334455', null, null],
+        ];
+        $patients = [];
+        foreach ($people as [$name, $guardian, $gender, $age, $phone, $panelId, $member]) {
+            $patients[] = \App\Models\Patient::create(['mr_no' => $opd->nextMrNo(), 'name' => $name, 'guardian_name' => $guardian, 'gender' => $gender,
+                'age' => $age, 'phone' => $phone, 'panel_id' => $panelId, 'panel_member_no' => $member]);
+        }
+
+        // 45 days of OPD history: book today, then move the date back (the booking flow only books for today)
+        $doctors = Doctor::where('type', 'internal')->get();
+        mt_srand(42);
+        for ($back = 45; $back >= 1; $back--) {
+            $day = today()->subDays($back);
+            $date = $day->toDateString();
+            $count = mt_rand(2, 6) - ($day->isSunday() ? 2 : 0);
+            for ($k = 0; $k < $count; $k++) {
+                $p = $patients[mt_rand(0, count($patients) - 1)];
+                $visit = $opd->book(['doctor_id' => $doctors[mt_rand(0, $doctors->count() - 1)]->id, 'patient_id' => $p->id,
+                    'bill_to_panel' => $p->panel_id && mt_rand(0, 1)], $reception->id);
+                \App\Models\Visit::whereKey($visit->id)->update(['visit_date' => $date, 'status' => 'completed', 'token_no' => 1000 + $visit->id]);
+                \App\Models\LedgerEntry::where('source_type', \App\Models\Visit::class)->where('source_id', $visit->id)->update(['entry_date' => $date]);
+                \App\Models\PanelLedger::where('source_type', \App\Models\Visit::class)->where('source_id', $visit->id)->update(['entry_date' => $date]);
+            }
+        }
+        // renumber back-dated tokens per doctor / day so the history looks real
+        \App\Models\Visit::where('visit_date', '<', today()->toDateString())->orderBy('id')->get()
+            ->groupBy(fn ($v) => $v->doctor_id.'|'.$v->visit_date->toDateString())
+            ->each(fn ($g) => $g->values()->each(fn ($v, $i) => $v->update(['token_no' => $i + 1])));
+
+        // today's queue: two waiting tokens, the first with a written prescription
+        $ahmed = $doctors->firstWhere('name', 'Dr. Ahmed Khan');
+        $docUser = User::where('email', 'ahmed@demo.test')->first();
+        $v1 = $opd->book(['doctor_id' => $ahmed->id, 'patient_id' => $patients[0]->id, 'bill_to_panel' => true], $reception->id);
+        $opd->book(['doctor_id' => $ahmed->id, 'patient_id' => $patients[2]->id], $reception->id);
+        $rx = \App\Models\Prescription::create([
+            'rx_no' => \App\Support\DocNumber::next(\App\Models\Prescription::class, 'rx_no', 'RX'),
+            'visit_id' => $v1->id, 'patient_id' => $v1->patient_id, 'doctor_id' => $ahmed->id,
+            'vitals' => ['bp' => '130/85', 'pulse' => '82', 'temp' => '100.4', 'weight' => '78'],
+            'complaint' => 'Fever and body aches for 3 days, mild epigastric pain', 'examination' => 'Throat congested, chest clear',
+            'diagnosis' => 'Viral fever, gastritis', 'advice' => 'Plenty of fluids, rest. Avoid spicy food.',
+            'lab_tests' => \App\Models\LabTest::orderBy('id')->limit(2)->get(['id', 'name', 'price'])
+                ->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'price' => (float) $t->price])->values()->all(),
+            'follow_up_date' => today()->addDays(5)->toDateString(), 'created_by' => $docUser?->id ?? $admin->id,
+        ]);
+        foreach ([['Panadol', '1+1+1', 5, 'After meal', 15], ['Risek', '1+0+0', 14, 'Before breakfast', 14]] as $i => [$name, $dose, $days, $ins, $qty]) {
+            $m = Medicine::where('name', $name)->first();
+            $rx->items()->create(['medicine_id' => $m?->id, 'name' => $name, 'dose' => $dose, 'days' => $days, 'instructions' => $ins, 'qty' => $qty, 'sort' => $i]);
+        }
+        \App\Models\Visit::whereKey($v1->id)->update(['status' => 'in_progress']);
+
+        // one patient admitted 2 days ago with a deposit and a few charges
+        $ipd = app(\App\Services\IpdService::class);
+        $adm = $ipd->admit(['patient_id' => $patients[4]->id, 'bed_id' => \App\Models\Bed::where('bed_no', 'PR-1')->value('id'), 'doctor_id' => $ahmed->id,
+            'admitted_at' => now()->subDays(2)->setTime(11, 30)->toDateTimeString(), 'reason' => 'High grade fever, dehydration',
+            'provisional_diagnosis' => 'Enteric fever', 'attendant_name' => 'Kamran Shah', 'attendant_relation' => 'Son',
+            'attendant_phone' => '0345-9998877', 'deposit' => 10000, 'payment_method' => 'cash'], $reception->id);
+        foreach ([['doctor_visit', 'Consultant round (Dr. Ahmed)', 1500, 2], ['nursing', 'Nursing care', 800, 2], ['medicine', 'IV fluids & injections', 3200, 1]] as [$cat, $desc, $rate, $qty]) {
+            $ipd->addCharge($adm, ['category' => $cat, 'description' => $desc, 'rate' => $rate, 'qty' => $qty], $admin->id);
         }
     }
 }

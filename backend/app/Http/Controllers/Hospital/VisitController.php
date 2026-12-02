@@ -17,7 +17,8 @@ class VisitController extends Controller
     {
         $user = $request->user();
 
-        return Visit::with(['patient:id,mr_no,name,phone,gender,age', 'doctor:id,name,room_no', 'referredBy:id,name', 'creator:id,name'])
+        return Visit::with(['patient:id,mr_no,name,phone,gender,age', 'doctor:id,name,room_no', 'referredBy:id,name', 'creator:id,name', 'panel:id,name'])
+            ->withExists('prescription as has_prescription')
             // patient history = every date; otherwise one day's list (today by default)
             ->when($request->patient_id,
                 fn ($q, $id) => $q->where('patient_id', $id)->reorder()->latest('visit_date')->latest('id')->limit(300),
@@ -52,6 +53,7 @@ class VisitController extends Controller
             'payment_method' => ['nullable', Rule::in(config('hms.payment_methods'))],
             'reference_no' => ['nullable', 'string', 'max:100'],
             'complaint' => ['nullable', 'string', 'max:500'],
+            'bill_to_panel' => ['nullable', 'boolean'],
             'fee' => ['nullable', 'numeric', 'min:0'],
         ]);
 
@@ -68,7 +70,7 @@ class VisitController extends Controller
 
     public function show(Visit $visit)
     {
-        return $visit->load('patient', 'doctor', 'referredBy', 'creator:id,name');
+        return $visit->load('patient', 'doctor', 'referredBy', 'creator:id,name', 'panel:id,name');
     }
 
     public function updateStatus(Request $request, Visit $visit, OpdService $opd)

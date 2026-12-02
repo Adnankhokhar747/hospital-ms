@@ -9,7 +9,7 @@ import { printDoc } from '../../lib/print'
 
 type PL = {
   from: string; to: string
-  income: { opd: number; laboratory: number; pharmacy: number; total: number }
+  income: { opd: number; ipd?: number; laboratory: number; pharmacy: number; panel_deductions?: number; total: number }
   direct_costs: { doctor_opd_share: number; referral_commission: number; doctor_bonus_less_deductions: number; medicine_cost: number; total: number }
   gross_profit: number
   operating_expenses: { salaries: number; payroll_months: string[]; by_category: Record<string, number>; depreciation?: number; total: number }
@@ -71,8 +71,10 @@ export default function ProfitLoss() {
               <h3 className="mb-1 font-semibold">Statement · {d.from} to {d.to}</h3>
               <Section title="Income">
                 <Line label="OPD consultation fees" value={d.income.opd} />
+                {!!d.income.ipd && <Line label="Indoor (IPD) bills" value={d.income.ipd} />}
                 <Line label="Laboratory" value={d.income.laboratory} />
                 <Line label="Medical store sales (net of returns)" value={d.income.pharmacy} />
+                {!!d.income.panel_deductions && <Line label="Less: amounts panels did not pay (write-off)" value={d.income.panel_deductions} />}
                 <Line label="Total income" value={d.income.total} total />
               </Section>
               <Section title="Direct costs">

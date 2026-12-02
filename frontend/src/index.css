@@ -8,6 +8,8 @@
   --color-brand-700: #095e5a;
 }
 
+:root { --chart-1: #257de0; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600; }
+
 html, body, #root { height: 100%; }
 body { background: var(--color-slate-50); color: var(--color-slate-800); -webkit-font-smoothing: antialiased; }
 
@@ -16,6 +18,7 @@ body { background: var(--color-slate-50); color: var(--color-slate-800); -webkit
 @media screen {
   html.dark {
     color-scheme: dark;
+    --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
     --color-white: oklch(21.5% 0.028 262);
     --color-slate-50: oklch(16.5% 0.026 264);
     --color-slate-100: oklch(26% 0.03 262);
@@ -87,6 +90,9 @@ body { background: var(--color-slate-50); color: var(--color-slate-800); -webkit
 
 /* ---------- Printing (see lib/print.ts) ---------- */
 #print-root { display: none; }
+/* Urdu captions on slips (self-hosted font so it works offline) */
+.urdu { font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif; direction: rtl; unicode-bidi: isolate; line-height: 2; font-size: 0.95em; }
+
 @media print {
   html, body, #root { height: auto !important; background: #fff !important; }
   body { color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

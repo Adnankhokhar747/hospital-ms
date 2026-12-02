@@ -28,6 +28,8 @@ export default function TokenDesk() {
   const [complaint, setComplaint] = useState('')
   const [error, setError] = useState('')
   const [slip, setSlip] = useState<Visit | null>(null)
+  const [toPanel, setToPanel] = useState(false)
+  const pickPatient = (p: Patient | null) => { setPatient(p); setToPanel(!!p?.panel) }
 
   useEffect(() => {
     const t = setTimeout(() => setTerm(search.trim()), 300)
@@ -48,8 +50,11 @@ export default function TokenDesk() {
     enabled: !!doctorId && !!patient,
   })
 
-  const net = Math.max(0, (quote.data?.fee ?? 0) - Number(discount || 0))
-  useEffect(() => setPaid(String(net)), [net])
+  const panelPct = toPanel && patient?.panel ? Number(patient.panel.discount_percent ?? 0) : 0
+  // panel discount is applied by the server when no discount is typed; shown here as a preview
+  const autoDiscount = panelPct && !discount ? Math.round((quote.data?.fee ?? 0) * panelPct) / 100 : 0
+  const net = Math.max(0, (quote.data?.fee ?? 0) - Number(discount || 0) - autoDiscount)
+  useEffect(() => setPaid(toPanel ? '0' : String(net)), [net, toPanel])
 
   const book = useMutation({
     mutationFn: () =>
@@ -62,6 +67,7 @@ export default function TokenDesk() {
         payment_method: method,
         reference_no: reference || null,
         complaint: complaint || null,
+        bill_to_panel: toPanel,
       }).then((r) => r.data),
     onSuccess: (v) => {
       setSlip(v)
@@ -73,7 +79,7 @@ export default function TokenDesk() {
   })
 
   function resetAll() {
-    setPatient(null); setSearch(''); setDoctorId(null); setReferredBy(''); setDiscount(''); setReference(''); setComplaint(''); setError('')
+    setPatient(null); setToPanel(false); setSearch(''); setDoctorId(null); setReferredBy(''); setDiscount(''); setReference(''); setComplaint(''); setError('')
   }
 
   return (
@@ -92,8 +98,9 @@ export default function TokenDesk() {
                     {patient.mr_no} · {patient.phone || 'no phone'} · {patient.gender ?? ''} {patient.age ? `${patient.age}y` : ''}
                   </div>
                   {patient.guardian_name && <div className="text-xs text-slate-600">S/o, W/o: {patient.guardian_name}</div>}
+                  {patient.panel && <div className="text-xs font-medium text-violet-700">Panel: {patient.panel.name}{patient.panel_member_no ? ` · #${patient.panel_member_no}` : ''}</div>}
                 </div>
-                <button className="rounded p-1 hover:bg-white" onClick={() => { setPatient(null); setDoctorId(null) }} aria-label="Change patient">
+                <button className="rounded p-1 hover:bg-white" onClick={() => { pickPatient(null); setDoctorId(null) }} aria-label="Change patient">
                   <X size={16} />
                 </button>
               </div>
@@ -106,7 +113,7 @@ export default function TokenDesk() {
               </div>
               <div className="mt-2 divide-y divide-slate-100">
                 {results.data?.map((p) => (
-                  <button key={p.id} className="block w-full px-2 py-2 text-left text-sm hover:bg-slate-50" onClick={() => setPatient(p)}>
+                  <button key={p.id} className="block w-full px-2 py-2 text-left text-sm hover:bg-slate-50" onClick={() => pickPatient(p)}>
                     <div className="font-medium">{p.name}</div>
                     <div className="text-xs text-slate-500">{p.mr_no} · {p.phone || '—'} {p.guardian_name ? `· ${p.guardian_name}` : ''}</div>
                   </button>
@@ -152,6 +159,12 @@ export default function TokenDesk() {
               <Alert tone="info">
                 Next token: <b>#{quote.data.next_token}</b> · {quote.data.visit_type === 'followup' ? `Follow-up (last visit ${quote.data.last_visit})` : 'New visit'} · Fee <b>Rs {money(quote.data.fee)}</b>
               </Alert>
+              {patient.panel && (
+                <label className="mb-3 flex items-center gap-2 rounded-md border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-800">
+                  <input type="checkbox" checked={toPanel} onChange={(e) => setToPanel(e.target.checked)} />
+                  Bill to panel <b>{patient.panel.name}</b>{panelPct ? ` — ${panelPct}% panel discount` : ''}; patient pays nothing now
+                </label>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Referred by (doctor)">
                   <select className="input" value={referredBy} onChange={(e) => setReferredBy(e.target.value)}>
@@ -164,7 +177,7 @@ export default function TokenDesk() {
                 <Field label="Discount">
                   <input className="input" type="number" min={0} value={discount} onChange={(e) => setDiscount(e.target.value)} disabled={!canDiscount} placeholder={canDiscount ? '0' : 'Admin only'} />
                 </Field>
-                <Field label={`Amount received (net Rs ${money(net)})`}>
+                <Field label={toPanel ? `Paid by patient now (net Rs ${money(net)}, rest to panel)` : `Amount received (net Rs ${money(net)})`}>
                   <input className="input" type="number" min={0} max={net} value={paid} onChange={(e) => setPaid(e.target.value)} />
                 </Field>
                 <Field label="Payment method">
@@ -191,7 +204,7 @@ export default function TokenDesk() {
         <PatientForm
           initialName={search}
           onCancel={() => setRegistering(false)}
-          onSaved={(p) => { setPatient(p); setRegistering(false) }}
+          onSaved={(p) => { pickPatient(p); setRegistering(false) }}
         />
       </Modal>
       {slip && <TokenSlip visit={slip} onClose={() => { setSlip(null); resetAll() }} />}

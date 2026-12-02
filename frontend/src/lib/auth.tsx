@@ -8,6 +8,7 @@ type AuthState = {
   login: (email: string, password: string) => Promise<AuthUser>
   logout: () => Promise<void>
   hasModule: (m: string) => boolean
+  refresh: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -46,9 +47,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  const refresh = useCallback(async () => {
+    const { data } = await api.get<AuthUser>('/auth/me')
+    setUser(data)
+  }, [])
+
   const hasModule = useCallback((m: string) => !!user?.modules.includes(m), [user])
 
-  return <AuthContext.Provider value={{ user, loading, login, logout, hasModule }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, loading, login, logout, hasModule, refresh }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {

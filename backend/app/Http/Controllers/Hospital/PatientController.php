@@ -17,7 +17,7 @@ class PatientController extends Controller
 {
     public function index(Request $request)
     {
-        return Patient::query()
+        return Patient::with('panel:id,name,discount_percent')
             ->when($request->search, function ($q, $s) {
                 $q->where(fn ($q) => $q->where('name', 'like', "%{$s}%")
                     ->orWhere('mr_no', 'like', "%{$s}%")
@@ -30,7 +30,7 @@ class PatientController extends Controller
 
     public function show(Patient $patient)
     {
-        return $patient->toArray() + [
+        return $patient->load('panel:id,name,discount_percent')->toArray() + [
             'balance' => $patient->balance(),
             'visits_count' => $patient->visits()->count(),
             'last_visit' => $patient->visits()->with('doctor:id,name')->latest('visit_date')->latest('id')->first(),
@@ -45,7 +45,7 @@ class PatientController extends Controller
         $patient = Patient::create($data);
         AuditLog::record('patient.created', $patient);
 
-        return response()->json($patient, 201);
+        return response()->json($patient->load('panel:id,name,discount_percent'), 201);
     }
 
     public function update(Request $request, Patient $patient)
@@ -53,7 +53,7 @@ class PatientController extends Controller
         $patient->update($this->validated($request));
         AuditLog::record('patient.updated', $patient, $patient->getChanges());
 
-        return $patient;
+        return $patient->load('panel:id,name,discount_percent');
     }
 
     /** Full ledger with running balance. */
@@ -126,6 +126,8 @@ class PatientController extends Controller
             'cnic' => ['nullable', 'string', 'max:20'],
             'blood_group' => ['nullable', 'string', 'max:5'],
             'address' => ['nullable', 'string', 'max:500'],
+            'panel_id' => ['nullable', 'integer', Rule::exists('panels', 'id')->where('hospital_id', Tenant::id())],
+            'panel_member_no' => ['nullable', 'string', 'max:60'],
         ]);
     }
 }

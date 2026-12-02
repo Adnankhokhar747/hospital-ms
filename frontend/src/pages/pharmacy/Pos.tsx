@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Minus, Plus, ScanBarcode, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useSearchParams } from 'react-router'
+import type { Prescription, RxItem } from '../../lib/clinical'
 import { PatientPicker } from '../../components/PatientPicker'
 import { PharmacyReceipt } from '../../components/PharmacyReceipt'
 import { Alert, Field, PageHeader } from '../../components/ui'
@@ -29,6 +31,23 @@ export default function Pos() {
   const [tendered, setTendered] = useState('')
   const [error, setError] = useState('')
   const [receipt, setReceipt] = useState<Sale | null>(null)
+  const [params, setParams] = useSearchParams()
+  const [rx, setRx] = useState<(Prescription & { lines: { item: RxItem; pos: PosItem | null }[] }) | null>(null)
+  const [toPanel, setToPanel] = useState(false)
+
+  // "Dispense" from the prescriptions list: load patient, doctor and medicines into the cart
+  const rxId = params.get('rx')
+  useEffect(() => {
+    if (!rxId) return
+    api.get<NonNullable<typeof rx>>(`/pharmacy/prescriptions/${rxId}/pos`).then(({ data }) => {
+      setRx(data)
+      setMode('patient')
+      setPatient(data.patient as unknown as Patient)
+      setDoctorId(data.doctor_id ? String(data.doctor_id) : '')
+      setCart(data.lines.filter((l) => l.pos && l.pos.stock > 0).map((l) => ({ ...l.pos!, qty: Math.max(1, Math.min(l.item.qty ?? 1, l.pos!.stock)) })))
+      setPaid(null)
+    }).catch((e) => setError(errorMessage(e)))
+  }, [rxId])
 
   useEffect(() => {
     const t = setTimeout(() => { setTerm(q.trim()); setActive(0) }, 200)
@@ -66,7 +85,8 @@ export default function Pos() {
   // estimate only: the server prices each batch (FEFO), shown total can differ slightly if batches have different prices
   const gross = cart.reduce((a, l) => a + l.qty * l.price, 0)
   const net = Math.max(0, gross - Number(discount || 0))
-  const paidValue = mode === 'walkin' ? String(net) : paid ?? String(net)
+  const panelBill = mode === 'patient' && toPanel && !!patient?.panel
+  const paidValue = mode === 'walkin' ? String(net) : paid ?? (panelBill ? '0' : String(net))
   const change = Number(tendered || 0) - Number(paidValue || 0)
 
   const save = useMutation({
@@ -80,19 +100,23 @@ export default function Pos() {
         paid_amount: Number(paidValue || 0),
         payment_method: method,
         reference_no: reference || null,
+        prescription_id: rx?.id ?? null,
+        bill_to_panel: mode === 'patient' && toPanel && !!patient?.panel,
         items: cart.map((l) => ({ medicine_id: l.id, qty: l.qty })),
       }).then((r) => r.data),
     onSuccess: (s) => {
       setReceipt(s)
       qc.invalidateQueries({ queryKey: ['pharmacy-sales'] })
       qc.invalidateQueries({ queryKey: ['pharmacy-dashboard'] })
+      qc.invalidateQueries({ queryKey: ['pharmacy-rx'] })
     },
     onError: (e) => setError(errorMessage(e)),
   })
 
   function reset() {
     setCart([]); setPatient(null); setCustomerName(''); setCustomerPhone(''); setDoctorId(''); setDiscount(''); setPaid(null)
-    setReference(''); setTendered(''); setError('')
+    setReference(''); setTendered(''); setError(''); setRx(null); setToPanel(false)
+    if (params.get('rx')) setParams({}, { replace: true })
     setTimeout(() => searchRef.current?.focus(), 50)
   }
 
@@ -101,6 +125,15 @@ export default function Pos() {
   return (
     <>
       <PageHeader title="Medical Store — POS" subtitle="Scan barcode or type a name, Enter to add. Earliest-expiry batch is sold first." />
+      {rx && (
+        <div className="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800">
+          <b>Prescription {rx.rx_no}</b> by {rx.doctor?.name} for {rx.patient.name}.
+          {rx.lines.some((l) => !l.pos || l.pos.stock <= 0) && (
+            <span> Not available here: {rx.lines.filter((l) => !l.pos || l.pos.stock <= 0).map((l) => l.item.name).join(', ')}.</span>
+          )}
+          {rx.lines.some((l) => l.pos && l.item.qty && l.item.qty > l.pos.stock) && <span> Some quantities are short of the prescribed amount.</span>}
+        </div>
+      )}
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <div className="card p-4">
@@ -164,7 +197,15 @@ export default function Pos() {
               <Field label="Phone"><input className="input" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} /></Field>
             </div>
           ) : (
-            <PatientPicker patient={patient} onChange={setPatient} />
+            <>
+              <PatientPicker patient={patient} onChange={(p) => { setPatient(p); setToPanel(!!p?.panel); setPaid(null) }} />
+              {patient?.panel && (
+                <label className="flex items-center gap-2 rounded-md border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-800">
+                  <input type="checkbox" checked={toPanel} onChange={(e) => { setToPanel(e.target.checked); setPaid(null) }} />
+                  Bill to panel: <b>{patient.panel.name}</b>{Number(patient.panel.discount_percent) > 0 ? ` (${Number(patient.panel.discount_percent)}% discount applied by server)` : ''}
+                </label>
+              )}
+            </>
           )}
           <Field label="Prescribed by (optional)">
             <select className="input" value={doctorId} onChange={(e) => setDoctorId(e.target.value)}>
@@ -191,7 +232,7 @@ export default function Pos() {
             <span className="text-2xl font-bold text-brand-700">Rs {money(net)}</span>
           </div>
           {mode === 'patient' ? (
-            <Field label="Amount received now (rest goes on patient account)">
+            <Field label={panelBill ? 'Paid by patient now (rest is billed to the panel)' : 'Amount received now (rest goes on patient account)'}>
               <input className="input" type="number" min={0} max={net} value={paidValue} onChange={(e) => setPaid(e.target.value)} />
             </Field>
           ) : method === 'cash' && (

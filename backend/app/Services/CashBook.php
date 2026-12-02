@@ -7,6 +7,7 @@ use App\Models\DoctorPayout;
 use App\Models\EmployeeAdvance;
 use App\Models\Expense;
 use App\Models\LedgerEntry;
+use App\Models\PanelLedger;
 use App\Models\Payslip;
 use App\Models\PharmacyReturn;
 use App\Models\PharmacySale;
@@ -55,7 +56,17 @@ class CashBook
                 'in' => 0.0, 'out' => (float) $r->refund_amount, 'user' => $r->creator?->name ?? 'Unknown',
             ]);
 
-        return $ledger->concat($walkInSales)->concat($walkInReturns)->sortBy([['date', 'asc'], ['key', 'asc']])->values();
+        // money received from panel companies / insurance
+        $panel = PanelLedger::with('panel:id,name', 'creator:id,name')->where('entry_type', 'payment')
+            ->whereBetween('entry_date', [$from, $to])->get()
+            ->map(fn ($p) => [
+                'key' => "p{$p->id}", 'date' => $p->entry_date->toDateString(), 'module' => 'panel',
+                'patient' => null, 'party' => $p->panel?->name, 'description' => $p->description,
+                'method' => $p->payment_method ?: 'cash', 'reference_no' => $p->reference_no,
+                'in' => (float) $p->credit, 'out' => 0.0, 'user' => $p->creator?->name ?? 'Unknown',
+            ]);
+
+        return $ledger->concat($walkInSales)->concat($walkInReturns)->concat($panel)->sortBy([['date', 'asc'], ['key', 'asc']])->values();
     }
 
     public function cashFor(string $from, string $to, ?Collection $entries = null): array

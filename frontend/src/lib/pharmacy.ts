@@ -42,6 +42,7 @@ export type Sale = {
   customer_name: string | null
   customer_phone: string | null
   doctor?: { id: number; name: string } | null
+  panel?: { id: number; name: string } | null
   gross: string
   discount: string
   net_amount: string

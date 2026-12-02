@@ -44,6 +44,9 @@ class ReportController extends Controller
                 'lab_orders' => LabOrder::where('order_date', $today)->where('status', '!=', 'cancelled')->count(),
                 // reports not yet verified (any day), what the lab must finish
                 'lab_pending' => LabOrder::whereIn('status', ['pending', 'collected', 'in_progress'])->count(),
+                'admitted' => \App\Models\Admission::where('status', 'admitted')->count(),
+                'beds_free' => \App\Models\Bed::where('status', 'available')->count(),
+                'rx_today' => \App\Models\Prescription::whereDate('created_at', $today)->count(),
             ],
             'last_7_days' => collect(range(6, 0))->map(function ($i) {
                 $d = today()->subDays($i)->toDateString();

@@ -34,4 +34,5 @@ class PharmacySale extends Model
     public function items(): HasMany { return $this->hasMany(PharmacySaleItem::class)->orderBy('id'); }
     public function returns(): HasMany { return $this->hasMany(PharmacyReturn::class)->orderBy('id'); }
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by'); }
+    public function panel(): BelongsTo { return $this->belongsTo(Panel::class); }
 }

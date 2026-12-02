@@ -1,10 +1,10 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../lib/api'
-import type { Patient } from '../lib/types'
+import type { PanelRef, Patient } from '../lib/types'
 import { Alert, Field } from './ui'
 
-const blank = { name: '', guardian_name: '', gender: '', age: '', dob: '', phone: '', cnic: '', blood_group: '', address: '' }
+const blank = { name: '', guardian_name: '', gender: '', age: '', dob: '', phone: '', cnic: '', blood_group: '', address: '', panel_id: '', panel_member_no: '' }
 
 export function PatientForm({ patient, initialName = '', onSaved, onCancel }: {
   patient?: Patient | null
@@ -18,6 +18,8 @@ export function PatientForm({ patient, initialName = '', onSaved, onCancel }: {
       : { ...blank, ...(/^[\d+\- ]{7,}$/.test(initialName) ? { phone: initialName } : { name: initialName }) },
   )
   const [error, setError] = useState('')
+  // panel companies (empty list when the hospital has no panel module)
+  const panels = useQuery({ queryKey: ['panel-options'], queryFn: () => api.get<PanelRef[]>('/panel-options').then((r) => r.data), staleTime: 300000 })
   const set = (k: keyof typeof blank, v: string) => setForm((f) => ({ ...f, [k]: v }))
 
   const save = useMutation({
@@ -58,6 +60,17 @@ export function PatientForm({ patient, initialName = '', onSaved, onCancel }: {
           </select>
         </Field>
         <Field label="Address" className="sm:col-span-2"><input className="input" value={form.address} onChange={(e) => set('address', e.target.value)} /></Field>
+        {(panels.data?.length ?? 0) > 0 && (
+          <>
+            <Field label="Panel / company (credit patient)">
+              <select className="input" value={form.panel_id} onChange={(e) => set('panel_id', e.target.value)}>
+                <option value="">— Private (pays himself) —</option>
+                {panels.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Employee / card #"><input className="input" value={form.panel_member_no} onChange={(e) => set('panel_member_no', e.target.value)} disabled={!form.panel_id} /></Field>
+          </>
+        )}
       </div>
       <div className="mt-4 flex justify-end gap-2">
         {onCancel && <button type="button" className="btn-light btn" onClick={onCancel}>Cancel</button>}

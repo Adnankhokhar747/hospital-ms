@@ -104,4 +104,25 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
 - [x] UI: grouped dropdown menu filtered by role, light/dark theme, print system (80mm thermal slips, A4 documents,
   report pages with hospital header, full patient history).
 
-All planned phases are complete.
+- [x] **Phase 9** – Clinical, indoor and panels:
+  - **Prescription** (OPD): doctor's consult screen from Today's Tokens — vitals, complaints, examination, diagnosis,
+    medicines from the store list (dose `1+0+1`, days, instructions, auto quantity), advised lab tests, advice,
+    follow-up date and previous prescriptions. A4 print with Urdu dose timings. The medical store sees the waiting
+    prescriptions and **Dispense** loads them into the POS; the lab desk sees the advised tests.
+  - **IPD** (module `ipd`): wards and beds with daily rent, bed board, admission (with deposit), charges by head,
+    deposits and receipts, bed shift, interim and final bill, discharge (discount for admin / accountant; extra
+    deposit refunded), discharge summary print.
+  - **Panels & insurance** (module `panels`, admin + accountant): companies with an agreed discount and credit limit,
+    patients linked by member / card #. OPD, lab, medicine and IPD bills can go on the panel account. The panel
+    statement is printable and exports to CSV. Payments are received with a write-off (the unpaid part lowers income
+    in Profit & Loss).
+  - **Lab report on mobile**: a QR code on the lab receipt and report opens `/report/{token}` (no login, verified
+    tests only).
+  - **Urdu slips**: Hospital Settings → slip language English / Urdu / both, plus a footer line.
+  - **Dashboard charts** (admin / accountant): income by department for 6 months, patients and cash per day for
+    30 days, new vs follow-up, top doctors / medicines / tests.
+  - **Security**: change password (signs out other devices), automatic logout after N idle minutes with a 1-minute
+    warning, Activity Log (logins, wrong passwords, money entries, cancellations, settings).
+  - **Speed**: every page loads on demand (code splitting); charts are a separate chunk.
+- [ ] Later: go-live on a real server (MySQL, backups, cron) and SMS / WhatsApp messages.
+
