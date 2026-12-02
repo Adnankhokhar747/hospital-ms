@@ -143,7 +143,7 @@ function ExpiryReport() {
   const rows = data ?? []
   return (
     <>
-      <div className="mb-4 flex items-center gap-2 print:hidden">
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <span className="text-sm">Expiring within</span>
         <select className="input w-auto" value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d} days</option>)}

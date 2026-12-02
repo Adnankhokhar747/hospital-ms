@@ -44,7 +44,7 @@ function Payments() {
   const { data } = useQuery({ queryKey: ['hr-r-payments', from, to], queryFn: () => api.get<PaymentsData>('/hrm/reports/payments', { params: { from, to } }).then((r) => r.data) })
   return (
     <>
-      <div className="mb-4 flex items-center gap-2 print:hidden">
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <input type="date" className="input w-auto" value={from} onChange={(e) => setFrom(e.target.value)} />
         <span className="text-sm text-slate-500">to</span>
         <input type="date" className="input w-auto" value={to} onChange={(e) => setTo(e.target.value)} />
@@ -86,7 +86,7 @@ function DepartmentCost() {
   const { data } = useQuery({ queryKey: ['hr-r-dept', month], queryFn: () => api.get<DeptData>('/hrm/reports/department-cost', { params: { month } }).then((r) => r.data) })
   return (
     <>
-      <div className="mb-4 flex items-center gap-2 print:hidden"><input type="month" className="input w-auto" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden"><input type="month" className="input w-auto" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
       {data && (
         <>
           {!data.run && <Empty>No payroll for {monthLabel(month)} yet.</Empty>}
@@ -122,7 +122,7 @@ function LeaveBalances() {
   const types = data?.[0]?.balance ?? []
   return (
     <>
-      <div className="mb-4 flex items-center gap-2 print:hidden">
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <select className="input w-auto" value={year} onChange={(e) => setYear(e.target.value)}>
           {[0, 1, 2].map((i) => { const y = String(new Date().getFullYear() - i); return <option key={y}>{y}</option> })}
         </select>

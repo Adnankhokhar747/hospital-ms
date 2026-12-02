@@ -70,7 +70,7 @@ function DailyCash({ from, to }: { from: string; to: string }) {
   )
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-8">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         <Stat label="Received" value={money(data.received)} />
         <Stat label="Refunded" value={money(data.refunded)} />
         <Stat label="Net collection" value={money(data.net)} />
@@ -78,7 +78,7 @@ function DailyCash({ from, to }: { from: string; to: string }) {
         <Stat label="Supplier payments" value={money(data.supplier_payments)} hint={`${money(data.supplier_payments_cash)} in cash`} />
         <Stat label="Salaries & advances" value={money(data.salaries + data.advances)} hint={`${money(data.salaries_cash + data.advances_cash)} in cash`} />
         <Stat label="Expenses" value={money(data.expenses)} hint={`${money(data.expenses_cash)} in cash`} />
-        <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Cash in − refunds − all cash paid out (doctors, suppliers, salaries, advances, expenses)" />
+        <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Net cash after all cash payouts" />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <Breakdown title="By payment method" obj={data.by_method} />

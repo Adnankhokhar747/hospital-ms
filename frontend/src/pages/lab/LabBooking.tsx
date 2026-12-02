@@ -102,7 +102,7 @@ export default function LabBooking() {
             {selected.map((t) => (
               <div key={t.id} className="flex items-center justify-between border-b border-slate-100 py-1.5 text-sm">
                 <span>{t.name}</span>
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2">
                   Rs {money(t.price)}
                   <button className="rounded p-0.5 text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => { setSelected((s) => s.filter((x) => x.id !== t.id)); setPaid(null) }} aria-label="Remove">
                     <X size={14} />

@@ -123,7 +123,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <div className="mt-3"><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</div>{children}</div>
 }
 
-function Line({ label, value, total }: { label: string; value: number; total?: boolean }) {
+function Line({ label, value: raw, total }: { label: string; value: number; total?: boolean }) {
+  const value = raw || 0 // avoid showing -0
   return (
     <div className={`flex justify-between border-b border-slate-100 py-1 text-sm ${total ? 'font-semibold' : ''}`}>
       <span>{label}</span><span className={value < 0 ? 'text-red-600' : ''}>{value < 0 ? `(${money(-value)})` : money(value)}</span>

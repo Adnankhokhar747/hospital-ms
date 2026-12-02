@@ -6,7 +6,7 @@ import { useState, type ComponentType } from 'react'
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../lib/auth'
 
-type Item = { to: string; label: string; icon: ComponentType<{ size?: number }>; end?: boolean; soon?: boolean }
+type Item = { to: string; label: string; icon: ComponentType<{ size?: number }>; end?: boolean; soon?: boolean; group?: string }
 
 function Shell({ items, title, subtitle }: { items: Item[]; title: string; subtitle?: string }) {
   const { user, logout } = useAuth()
@@ -14,8 +14,11 @@ function Shell({ items, title, subtitle }: { items: Item[]; title: string; subti
   const [open, setOpen] = useState(false)
 
   const nav = (
-    <nav className="flex flex-col gap-0.5 p-3">
-      {items.map((it) =>
+    <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-3">
+      {items.map((it, i) => [
+        it.group && it.group !== items[i - 1]?.group && (
+          <div key={`g-${it.group}`} className="mt-3 px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{it.group}</div>
+        ),
         it.soon ? (
           <span key={it.to} className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-slate-400">
             <it.icon size={17} /> {it.label}
@@ -31,17 +34,17 @@ function Shell({ items, title, subtitle }: { items: Item[]; title: string; subti
               `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-600 hover:bg-slate-100'}`
             }
           >
-            <it.icon size={17} /> {it.label}
+            <it.icon size={17} /> <span className="truncate">{it.label}</span>
           </NavLink>
         ),
-      )}
+      ])}
     </nav>
   )
 
   return (
-    <div className="flex h-full">
-      <aside className={`fixed inset-y-0 left-0 z-40 w-60 border-r border-slate-200 bg-white transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="border-b border-slate-200 px-5 py-4">
+    <div className="flex h-dvh overflow-hidden">
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="shrink-0 border-b border-slate-200 px-5 py-4">
           <div className="flex items-center gap-2 font-semibold text-brand-700">
             <Activity size={20} /> {title}
           </div>
@@ -52,13 +55,13 @@ function Shell({ items, title, subtitle }: { items: Item[]; title: string; subti
       {open && <div className="fixed inset-0 z-30 bg-slate-900/30 md:hidden" onClick={() => setOpen(false)} />}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5">
+        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5">
           <button className="rounded p-1.5 hover:bg-slate-100 md:hidden" onClick={() => setOpen(true)} aria-label="Menu">
             <Menu size={20} />
           </button>
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <div className="text-right">
-              <div className="font-medium">{user?.name}</div>
+          <div className="ml-auto flex min-w-0 items-center gap-3 text-sm">
+            <div className="min-w-0 text-right">
+              <div className="truncate font-medium">{user?.name}</div>
               <div className="text-xs capitalize text-slate-500">{user?.role.replace('_', ' ')}</div>
             </div>
             <button
@@ -72,7 +75,7 @@ function Shell({ items, title, subtitle }: { items: Item[]; title: string; subti
             </button>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
           <Outlet />
         </main>
       </div>
@@ -108,53 +111,53 @@ export function HospitalLayout() {
   const items: Item[] = [{ to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true }]
   if (hasModule('opd')) {
     items.push(
-      { to: '/app/token', label: 'New Token', icon: Ticket },
-      { to: '/app/queue', label: "Today's Tokens", icon: ClipboardList },
-      { to: '/app/patients', label: 'Patients', icon: UsersIcon },
-      { to: '/app/doctors', label: 'Doctors', icon: Stethoscope },
+      { to: '/app/token', label: 'New Token', icon: Ticket, group: 'OPD' },
+      { to: '/app/queue', label: "Today's Tokens", icon: ClipboardList, group: 'OPD' },
+      { to: '/app/patients', label: 'Patients', icon: UsersIcon, group: 'OPD' },
+      { to: '/app/doctors', label: 'Doctors', icon: Stethoscope, group: 'OPD' },
     )
   }
   if (hasModule('doctor_share')) {
-    if (user.role === 'doctor') items.push({ to: '/app/my-earnings', label: 'My Earnings', icon: HandCoins })
-    else if (isAdmin || user.role === 'accountant') items.push({ to: '/app/doctor-share', label: 'Doctor Payouts', icon: HandCoins })
+    if (user.role === 'doctor') items.push({ to: '/app/my-earnings', label: 'My Earnings', icon: HandCoins, group: 'OPD' })
+    else if (isAdmin || user.role === 'accountant') items.push({ to: '/app/doctor-share', label: 'Doctor Payouts', icon: HandCoins, group: 'OPD' })
   }
   if (hasModule('laboratory')) {
     items.push(
-      { to: '/app/lab/new', label: 'Lab Booking', icon: TestTube },
-      { to: '/app/lab', label: 'Lab Worklist', icon: FlaskConical, end: true },
-      { to: '/app/lab/tests', label: 'Test Catalog', icon: ListChecks },
+      { to: '/app/lab/new', label: 'Lab Booking', icon: TestTube, group: 'Laboratory' },
+      { to: '/app/lab', label: 'Lab Worklist', icon: FlaskConical, group: 'Laboratory', end: true },
+      { to: '/app/lab/tests', label: 'Test Catalog', icon: ListChecks, group: 'Laboratory' },
     )
   }
   if (hasModule('pharmacy')) {
     const phWrite = isAdmin || user.role === 'pharmacist'
-    if (phWrite) items.push({ to: '/app/pharmacy/pos', label: 'Medicine POS', icon: ShoppingCart })
+    if (phWrite) items.push({ to: '/app/pharmacy/pos', label: 'Medicine POS', icon: ShoppingCart, group: 'Medical Store' })
     items.push(
-      { to: '/app/pharmacy/sales', label: 'Medicine Sales', icon: Receipt },
-      { to: '/app/pharmacy/medicines', label: 'Medicines & Stock', icon: Pill },
-      { to: '/app/pharmacy/purchases', label: 'Purchases', icon: PackagePlus },
-      { to: '/app/pharmacy/suppliers', label: 'Suppliers', icon: Truck },
-      { to: '/app/pharmacy/reports', label: 'Store Reports', icon: PieChart },
+      { to: '/app/pharmacy/sales', label: 'Medicine Sales', icon: Receipt, group: 'Medical Store' },
+      { to: '/app/pharmacy/medicines', label: 'Medicines & Stock', icon: Pill, group: 'Medical Store' },
+      { to: '/app/pharmacy/purchases', label: 'Purchases', icon: PackagePlus, group: 'Medical Store' },
+      { to: '/app/pharmacy/suppliers', label: 'Suppliers', icon: Truck, group: 'Medical Store' },
+      { to: '/app/pharmacy/reports', label: 'Store Reports', icon: PieChart, group: 'Medical Store' },
     )
   }
   if (hasModule('hrm')) {
     items.push(
-      { to: '/app/hrm/employees', label: 'Employees', icon: IdCard },
-      { to: '/app/hrm/attendance', label: 'Attendance', icon: CalendarCheck },
-      { to: '/app/hrm/leaves', label: 'Leaves', icon: CalendarOff },
-      { to: '/app/hrm/payroll', label: 'Payroll', icon: Wallet },
-      { to: '/app/hrm/advances', label: 'Advances', icon: Coins },
-      { to: '/app/hrm/reports', label: 'HR Reports', icon: FileBarChart },
-      { to: '/app/hrm/setup', label: 'HR Setup', icon: Settings2 },
+      { to: '/app/hrm/employees', label: 'Employees', icon: IdCard, group: 'HR & Payroll' },
+      { to: '/app/hrm/attendance', label: 'Attendance', icon: CalendarCheck, group: 'HR & Payroll' },
+      { to: '/app/hrm/leaves', label: 'Leaves', icon: CalendarOff, group: 'HR & Payroll' },
+      { to: '/app/hrm/payroll', label: 'Payroll', icon: Wallet, group: 'HR & Payroll' },
+      { to: '/app/hrm/advances', label: 'Advances', icon: Coins, group: 'HR & Payroll' },
+      { to: '/app/hrm/reports', label: 'HR Reports', icon: FileBarChart, group: 'HR & Payroll' },
+      { to: '/app/hrm/setup', label: 'HR Setup', icon: Settings2, group: 'HR & Payroll' },
     )
   }
   if (hasModule('finance')) {
     items.push(
-      { to: '/app/finance/expenses', label: 'Expenses', icon: ReceiptText },
-      { to: '/app/finance/profit-loss', label: 'Profit & Loss', icon: TrendingUp },
+      { to: '/app/finance/expenses', label: 'Expenses', icon: ReceiptText, group: 'Finance & Admin' },
+      { to: '/app/finance/profit-loss', label: 'Profit & Loss', icon: TrendingUp, group: 'Finance & Admin' },
     )
   }
-  if (hasModule('reports')) items.push({ to: '/app/reports', label: 'Reports', icon: BarChart3 })
-  if (isAdmin) items.push({ to: '/app/users', label: 'Users & Roles', icon: UserCog })
+  if (hasModule('reports')) items.push({ to: '/app/reports', label: 'Reports', icon: BarChart3, group: 'Finance & Admin' })
+  if (isAdmin) items.push({ to: '/app/users', label: 'Users & Roles', icon: UserCog, group: 'Finance & Admin' })
 
   return <Shell title={user.hospital?.name ?? 'Hospital'} subtitle={`Code: ${user.hospital?.code ?? ''}`} items={items} />
 }

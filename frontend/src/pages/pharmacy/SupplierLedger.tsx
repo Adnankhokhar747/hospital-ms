@@ -35,7 +35,7 @@ export default function SupplierLedger() {
           {canPay && <button className="btn-primary btn" onClick={() => setPaying(true)}><Banknote size={15} /> Pay</button>}
           <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /></button>
         </div>} />
-      <div className="mb-4 flex items-center gap-2 print:hidden">
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <input type="date" className="input w-auto" value={from} onChange={(e) => setFrom(e.target.value)} />
         <span className="text-sm text-slate-500">to</span>
         <input type="date" className="input w-auto" value={to} onChange={(e) => setTo(e.target.value)} />
