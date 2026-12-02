@@ -50,7 +50,7 @@ export default function Reports() {
 
 type Cash = {
   received: number; refunded: number; net: number
-  doctor_payouts: number; doctor_payouts_cash: number; supplier_payments: number; supplier_payments_cash: number; cash_in_hand: number
+  doctor_payouts: number; doctor_payouts_cash: number; supplier_payments: number; supplier_payments_cash: number; salaries?: number; salaries_cash?: number; advances?: number; advances_cash?: number; cash_in_hand: number
   by_method: Record<string, number>; by_user: Record<string, number>; by_module: Record<string, number>
   entries: { key: string; date: string; module: string; patient: { id: number; mr_no: string; name: string } | null; party: string | null; description: string; method: string | null; reference_no: string | null; in: number; out: number; user: string | null }[]
 }
@@ -69,13 +69,14 @@ function DailyCash({ from, to }: { from: string; to: string }) {
   )
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-7">
         <Stat label="Received" value={money(data.received)} />
         <Stat label="Refunded" value={money(data.refunded)} />
         <Stat label="Net collection" value={money(data.net)} />
         <Stat label="Doctor payouts" value={money(data.doctor_payouts)} hint={`${money(data.doctor_payouts_cash)} in cash`} />
         <Stat label="Supplier payments" value={money(data.supplier_payments)} hint={`${money(data.supplier_payments_cash)} in cash`} />
-        <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Cash in − refunds − cash payouts − cash supplier payments" />
+        <Stat label="Salaries & advances" value={money((data.salaries ?? 0) + (data.advances ?? 0))} hint={`${money((data.salaries_cash ?? 0) + (data.advances_cash ?? 0))} in cash`} />
+        <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Cash in − refunds − all cash paid out (doctors, suppliers, salaries, advances)" />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <Breakdown title="By payment method" obj={data.by_method} />

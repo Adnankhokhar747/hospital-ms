@@ -19,6 +19,11 @@ export default function HospitalDashboard() {
     queryFn: () => api.get<{ sales_count: number; sales: number; profit: number; low_stock: number; expiring_30: number; expired: number }>('/pharmacy/dashboard').then((r) => r.data),
     enabled: hasModule('pharmacy'), refetchInterval: 60000,
   })
+  const hr = useQuery({
+    queryKey: ['hrm-dashboard'],
+    queryFn: () => api.get<{ employees: number; present: number; late: number; absent: number; on_leave: number; not_marked: number; pending_leaves: number; unpaid_salaries: number; monthly_salary_bill: number }>('/hrm/dashboard').then((r) => r.data),
+    enabled: hasModule('hrm'), refetchInterval: 60000,
+  })
   const max = Math.max(1, ...(data?.last_7_days.map((d) => d.collection) ?? [1]))
 
   return (
@@ -37,6 +42,14 @@ export default function HospitalDashboard() {
           <>
             <Stat label="Lab orders today" value={data?.today.lab_orders ?? '—'} />
             <Stat label="Lab reports pending" value={<Link to="/app/lab" className="hover:text-brand-700">{data?.today.lab_pending ?? '—'}</Link>} hint="Not yet verified (all days)" />
+          </>
+        )}
+        {hr.data && (
+          <>
+            <Stat label="Staff present today" value={<Link to="/app/hrm/attendance" className="hover:text-brand-700">{hr.data.present} / {hr.data.employees}</Link>}
+              hint={`${hr.data.late} late · ${hr.data.absent} absent · ${hr.data.on_leave} on leave · ${hr.data.not_marked} not marked`} />
+            <Stat label="Leave requests pending" value={<Link to="/app/hrm/leaves" className={hr.data.pending_leaves ? 'text-amber-600' : ''}>{hr.data.pending_leaves}</Link>} />
+            <Stat label="Salaries unpaid" value={<Link to="/app/hrm/payroll">Rs {money(hr.data.unpaid_salaries)}</Link>} hint={`Monthly salary bill Rs ${money(hr.data.monthly_salary_bill)}`} />
           </>
         )}
         {ph.data && (

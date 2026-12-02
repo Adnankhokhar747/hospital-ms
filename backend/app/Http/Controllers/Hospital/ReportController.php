@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Hospital;
 
 use App\Http\Controllers\Controller;
 use App\Models\DoctorPayout;
+use App\Models\EmployeeAdvance;
+use App\Models\Payslip;
 use App\Models\LabOrder;
 use App\Models\PharmacyReturn;
 use App\Models\PharmacySale;
@@ -69,6 +71,12 @@ class ReportController extends Controller
         $supplierPayments = SupplierPayment::with('supplier:id,name', 'creator:id,name')
             ->whereBetween('payment_date', [$from, $to])->orderBy('payment_date')->orderBy('id')->get();
 
+        // HRM: salaries paid and advances given (tables exist from phase 5)
+        $salaries = Payslip::with('employee:id,emp_code,name')->where('status', 'paid')->whereBetween('paid_date', [$from, $to])->get();
+        $advances = EmployeeAdvance::with('employee:id,emp_code,name')->whereBetween('advance_date', [$from, $to])->get();
+        $salariesCash = round((float) $salaries->where('payment_method', 'cash')->sum('net'), 2);
+        $advancesCash = round((float) $advances->where('payment_method', 'cash')->sum('amount'), 2);
+
         $cashCollected = $sum($entries->where('method', 'cash'));
         $payoutsCash = round((float) $payouts->where('payment_method', 'cash')->sum('amount'), 2);
         $supplierCash = round((float) $supplierPayments->where('payment_method', 'cash')->sum('amount'), 2);
@@ -78,7 +86,11 @@ class ReportController extends Controller
             'doctor_payouts_cash' => $payoutsCash,
             'supplier_payments' => round((float) $supplierPayments->sum('amount'), 2),
             'supplier_payments_cash' => $supplierCash,
-            'cash_in_hand' => round($cashCollected - $payoutsCash - $supplierCash, 2),
+            'salaries' => round((float) $salaries->sum('net'), 2),
+            'salaries_cash' => $salariesCash,
+            'advances' => round((float) $advances->sum('amount'), 2),
+            'advances_cash' => $advancesCash,
+            'cash_in_hand' => round($cashCollected - $payoutsCash - $supplierCash - $salariesCash - $advancesCash, 2),
             'payouts' => $payouts,
             'supplier_payment_rows' => $supplierPayments,
             'from' => $from,

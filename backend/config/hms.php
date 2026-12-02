@@ -31,9 +31,21 @@ return [
         'doctor' => ['opd', 'doctor_share'], // doctor sees only his own earnings
         'lab' => ['laboratory'],
         'pharmacist' => ['pharmacy'],
-        'accountant' => ['opd', 'laboratory', 'pharmacy', 'doctor_share', 'reports'],
+        'accountant' => ['opd', 'laboratory', 'pharmacy', 'doctor_share', 'reports', 'hrm'], // hrm: pays salaries & advances, read-only otherwise
         'hr' => ['hrm'],
     ],
 
     'payment_methods' => ['cash', 'card', 'bank', 'online'],
+
+    'hrm' => [
+        'late_grace_minutes' => 15, // check-in later than duty start + grace = late
+        'lates_per_day_deduction' => 3, // every 3 lates = 1 day salary cut (0 = never)
+        'default_departments' => ['Administration', 'Reception', 'Doctors', 'Nursing', 'Laboratory', 'Pharmacy', 'Accounts', 'Housekeeping', 'Security'],
+        'default_leave_types' => [
+            ['name' => 'Casual Leave', 'days_per_year' => 10, 'is_paid' => true],
+            ['name' => 'Sick Leave', 'days_per_year' => 8, 'is_paid' => true],
+            ['name' => 'Annual Leave', 'days_per_year' => 14, 'is_paid' => true],
+            ['name' => 'Unpaid Leave', 'days_per_year' => 0, 'is_paid' => false],
+        ],
+    ],
 ];

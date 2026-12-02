@@ -9,6 +9,13 @@ use App\Http\Controllers\Hospital\PatientController;
 use App\Http\Controllers\Hospital\ReportController;
 use App\Http\Controllers\Hospital\UserController;
 use App\Http\Controllers\Hospital\VisitController;
+use App\Http\Controllers\Hrm\AdvanceController;
+use App\Http\Controllers\Hrm\AttendanceController;
+use App\Http\Controllers\Hrm\EmployeeController;
+use App\Http\Controllers\Hrm\HrmReportController;
+use App\Http\Controllers\Hrm\HrSetupController;
+use App\Http\Controllers\Hrm\LeaveController;
+use App\Http\Controllers\Hrm\PayrollController;
 use App\Http\Controllers\Pharmacy\MedicineController;
 use App\Http\Controllers\Pharmacy\PharmacyReportController;
 use App\Http\Controllers\Pharmacy\PurchaseController;
@@ -154,6 +161,62 @@ Route::middleware('auth:sanctum')->group(function () {
                 Route::post('sales', [SaleController::class, 'store']);
                 Route::post('sales/{sale}/returns', [SaleController::class, 'storeReturn']);
             });
+        });
+
+        Route::prefix('hrm')->middleware('module:hrm')->group(function () {
+            // read: admin, HR, accountant
+            Route::get('dashboard', [HrmReportController::class, 'dashboard']);
+            Route::get('meta', [EmployeeController::class, 'meta']);
+            Route::get('setup', [HrSetupController::class, 'index']);
+            Route::get('employees', [EmployeeController::class, 'index']);
+            Route::get('employees/{employee}', [EmployeeController::class, 'show']);
+            Route::get('employees/{employee}/leave-balance', [LeaveController::class, 'balance']);
+            Route::get('attendance', [AttendanceController::class, 'day']);
+            Route::get('attendance/sheet', [AttendanceController::class, 'sheet']);
+            Route::get('leaves', [LeaveController::class, 'index']);
+            Route::get('advances', [AdvanceController::class, 'index']);
+            Route::get('payroll', [PayrollController::class, 'index']);
+            Route::get('payroll/{run}', [PayrollController::class, 'show']);
+            Route::get('payslips/{slip}', [PayrollController::class, 'slip']);
+            Route::prefix('reports')->group(function () {
+                Route::get('payments', [HrmReportController::class, 'payments']);
+                Route::get('department-cost', [HrmReportController::class, 'departmentCost']);
+                Route::get('leave-balances', [HrmReportController::class, 'leaveBalances']);
+            });
+
+            // money out: admin, HR, accountant
+            Route::middleware('role:hospital_admin,hr,accountant')->group(function () {
+                Route::post('advances', [AdvanceController::class, 'store']);
+                Route::post('payroll/{run}/pay', [PayrollController::class, 'pay']);
+            });
+
+            // staff records, attendance, leave, payroll preparation: admin & HR
+            Route::middleware('role:hospital_admin,hr')->group(function () {
+                Route::post('setup/defaults', [HrSetupController::class, 'importDefaults']);
+                Route::post('departments', [HrSetupController::class, 'storeDepartment']);
+                Route::put('departments/{department}', [HrSetupController::class, 'updateDepartment']);
+                Route::delete('departments/{department}', [HrSetupController::class, 'destroyDepartment']);
+                Route::post('leave-types', [HrSetupController::class, 'storeLeaveType']);
+                Route::put('leave-types/{leaveType}', [HrSetupController::class, 'updateLeaveType']);
+                Route::delete('leave-types/{leaveType}', [HrSetupController::class, 'destroyLeaveType']);
+                Route::post('holidays', [HrSetupController::class, 'storeHoliday']);
+                Route::delete('holidays/{holiday}', [HrSetupController::class, 'destroyHoliday']);
+
+                Route::post('employees', [EmployeeController::class, 'store']);
+                Route::put('employees/{employee}', [EmployeeController::class, 'update']);
+                Route::delete('employees/{employee}', [EmployeeController::class, 'destroy']);
+                Route::post('attendance', [AttendanceController::class, 'mark']);
+                Route::post('leaves', [LeaveController::class, 'store']);
+                Route::post('leaves/{leave}/approve', [LeaveController::class, 'approve']);
+                Route::post('leaves/{leave}/reject', [LeaveController::class, 'reject']);
+                Route::post('leaves/{leave}/cancel', [LeaveController::class, 'cancel']);
+                Route::post('payroll/generate', [PayrollController::class, 'generate']);
+                Route::post('payroll/{run}/finalize', [PayrollController::class, 'finalize']);
+                Route::post('payroll/{run}/reopen', [PayrollController::class, 'reopen']);
+                Route::delete('payroll/{run}', [PayrollController::class, 'destroy']);
+                Route::put('payslips/{slip}', [PayrollController::class, 'updateSlip']);
+            });
+            Route::delete('advances/{advance}', [AdvanceController::class, 'destroy'])->middleware('role:hospital_admin');
         });
 
         Route::prefix('reports')->middleware('module:reports')->group(function () {

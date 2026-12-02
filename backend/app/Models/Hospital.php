@@ -67,9 +67,9 @@ class Hospital extends Model
                 'limit' => $this->max_patients,
             ],
             'employees' => [
-                // Employees table arrives with the HRM phase.
+                // Only working staff count; resigned / terminated employees free their slot.
                 'used' => \Illuminate\Support\Facades\Schema::hasTable('employees')
-                    ? \Illuminate\Support\Facades\DB::table('employees')->where('hospital_id', $this->id)->count()
+                    ? \Illuminate\Support\Facades\DB::table('employees')->where('hospital_id', $this->id)->where('status', 'active')->count()
                     : 0,
                 'limit' => $this->max_employees,
             ],

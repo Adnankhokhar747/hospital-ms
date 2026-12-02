@@ -32,6 +32,8 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
 | Demo doctor (Dr. Ahmed) | ahmed@demo.test | demo12345 |
 | Demo lab technician | lab@demo.test | demo12345 |
 | Demo pharmacist | pharmacy@demo.test | demo12345 |
+| Demo HR manager | hr@demo.test | demo12345 |
+| Demo accountant | accounts@demo.test | demo12345 |
 
 ## How multi-hospital works
 
@@ -71,5 +73,12 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
   80mm bill, customer returns (discount-adjusted, settles dues first then cash refund), stock adjustment,
   stock card, reports (sales & profit, medicine-wise, stock valuation, expiry, purchases, payables);
   daily cash now includes walk-in medicine sales and cash supplier payments.
-- [ ] **Phase 5** – HRM (employees, attendance, leaves, payroll, salary slips) – counts toward employee limit
+- [x] **Phase 5** – HRM & payroll (module `hrm`): employees with departments, CNIC, bank, duty time, login / doctor
+  link and fixed allowances & deductions; active employees count toward the plan's employee limit. Daily attendance
+  (auto-late from duty time + grace), monthly attendance sheet, holidays, leave types with yearly quota, leave
+  requests (approve marks attendance, quota check with override, cancel), salary advances recovered in installments,
+  monthly payroll (absent / unpaid leave / half day / late / mid-month join cut, bonus & other deductions on draft,
+  recalculate, finalize, reopen, pay by cash / bank with reference), printable salary slips, payroll register CSV,
+  reports (salary & advance payments, department-wise cost, leave balances); daily cash subtracts cash salaries and
+  advances. Rules in `config/hms.php` → `hrm`.
 - [ ] **Phase 6** – Expenses, P&L dashboard, PDF reports, MySQL + deployment

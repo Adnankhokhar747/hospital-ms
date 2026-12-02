@@ -2,11 +2,15 @@
 
 namespace Database\Seeders;
 
+use App\Models\Attendance;
+use App\Models\Department;
 use App\Models\Doctor;
+use App\Models\Employee;
 use App\Models\Hospital;
 use App\Models\User;
 use App\Models\Medicine;
 use App\Models\Supplier;
+use App\Services\HrmService;
 use App\Services\LabService;
 use App\Services\PharmacyService;
 use App\Support\Tenant;
@@ -116,6 +120,45 @@ class DatabaseSeeder extends Seeder
             $admin = User::where('email', 'admin@demo.test')->first();
             app(PharmacyService::class)->purchase(['supplier_id' => $supplier->id, 'invoice_no' => 'OPENING', 'items' => $items], $admin->id);
         }
+        // HRM: HR login, departments, leave types, a few staff with last month's attendance
+        User::updateOrCreate(['email' => 'hr@demo.test'], [
+            'hospital_id' => $hospital->id, 'name' => 'HR Manager', 'password' => 'demo12345', 'role' => 'hr',
+        ]);
+        app(HrmService::class)->importDefaults();
+        if (! Employee::exists()) {
+            $dept = Department::pluck('id', 'name');
+            $staff = [
+                // name, department, designation, basic, house rent, medical, duty start
+                ['Ayesha Bibi', 'Nursing', 'Staff Nurse', 35000, 8000, 2000, '08:00'],
+                ['Kashif Mehmood', 'Reception', 'Receptionist', 28000, 5000, 1500, '09:00'],
+                ['Imran Ali', 'Laboratory', 'Lab Technician', 40000, 8000, 2000, '08:00'],
+                ['Naveed Akhtar', 'Pharmacy', 'Pharmacist', 45000, 9000, 2000, '09:00'],
+                ['Shabbir Hussain', 'Security', 'Security Guard', 25000, 3000, 1000, '20:00'],
+            ];
+            $lastMonth = now()->subMonthNoOverflow()->startOfMonth();
+            foreach ($staff as $i => [$name, $d, $designation, $basic, $rent, $medical, $duty]) {
+                $e = Employee::create([
+                    'emp_code' => 'EMP-'.str_pad((string) ($i + 1), 4, '0', STR_PAD_LEFT), 'name' => $name, 'department_id' => $dept[$d] ?? null,
+                    'designation' => $designation, 'employment_type' => 'permanent', 'join_date' => now()->subYears(1 + $i)->toDateString(),
+                    'status' => 'active', 'basic_salary' => $basic, 'duty_start' => $duty, 'phone' => '0300-55500'.($i + 10),
+                    'gender' => $i === 0 ? 'female' : 'male',
+                ]);
+                $e->components()->createMany([
+                    ['name' => 'House Rent', 'type' => 'allowance', 'amount' => $rent],
+                    ['name' => 'Medical', 'type' => 'allowance', 'amount' => $medical],
+                    ['name' => 'EOBI', 'type' => 'deduction', 'amount' => 370],
+                ]);
+                // last month: present every day, Sundays off, a few absences / lates for the payroll demo
+                foreach (\Carbon\CarbonPeriod::create($lastMonth, $lastMonth->copy()->endOfMonth()) as $day) {
+                    $status = $day->isSunday() ? 'off' : 'present';
+                    if ($i === 1 && in_array($day->day, [5, 18])) $status = 'absent';
+                    if ($i === 4 && in_array($day->day, [3, 10, 11, 24])) $status = 'late';
+                    if ($i === 2 && $day->day === 12) $status = 'half_day';
+                    Attendance::create(['employee_id' => $e->id, 'hospital_id' => $hospital->id, 'date' => $day->toDateString(), 'status' => $status]);
+                }
+            }
+        }
+
         Tenant::set(null);
     }
 }

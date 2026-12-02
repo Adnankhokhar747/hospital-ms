@@ -32,6 +32,15 @@ import PurchaseDetail from './pages/pharmacy/PurchaseDetail'
 import Suppliers from './pages/pharmacy/Suppliers'
 import SupplierLedger from './pages/pharmacy/SupplierLedger'
 import PharmacyReports from './pages/pharmacy/PharmacyReports'
+import Employees from './pages/hrm/Employees'
+import EmployeeDetail from './pages/hrm/EmployeeDetail'
+import Attendance from './pages/hrm/Attendance'
+import Leaves from './pages/hrm/Leaves'
+import Payroll from './pages/hrm/Payroll'
+import PayrollRunDetail from './pages/hrm/PayrollRunDetail'
+import Advances from './pages/hrm/Advances'
+import HrSetup from './pages/hrm/HrSetup'
+import HrReports from './pages/hrm/HrReports'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
@@ -87,6 +96,16 @@ const router = createBrowserRouter([
       { path: 'pharmacy/suppliers', element: <Suppliers /> },
       { path: 'pharmacy/suppliers/:id', element: <SupplierLedger /> },
       { path: 'pharmacy/reports', element: <PharmacyReports /> },
+      { path: 'hrm', element: <Navigate to="/app/hrm/employees" replace /> },
+      { path: 'hrm/employees', element: <Employees /> },
+      { path: 'hrm/employees/:id', element: <EmployeeDetail /> },
+      { path: 'hrm/attendance', element: <Attendance /> },
+      { path: 'hrm/leaves', element: <Leaves /> },
+      { path: 'hrm/payroll', element: <Payroll /> },
+      { path: 'hrm/payroll/:id', element: <PayrollRunDetail /> },
+      { path: 'hrm/advances', element: <Advances /> },
+      { path: 'hrm/setup', element: <HrSetup /> },
+      { path: 'hrm/reports', element: <HrReports /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
