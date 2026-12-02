@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #eef7f6;
+  --color-brand-100: #d5ecea;
+  --color-brand-500: #0f8b84;
+  --color-brand-600: #0b7570;
+  --color-brand-700: #095e5a;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--color-slate-50); color: var(--color-slate-800); -webkit-font-smoothing: antialiased; }
+
+@utility input {
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-slate-300);
+  background: white;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--text-sm);
+  outline: none;
+  &:focus { border-color: var(--color-brand-500); box-shadow: 0 0 0 3px var(--color-brand-100); }
+  &:disabled { background: var(--color-slate-100); }
+}
+@utility label { display: block; margin-bottom: 0.25rem; font-size: var(--text-xs); font-weight: 500; color: var(--color-slate-600); }
+@utility btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+  border-radius: var(--radius-md); padding: 0.5rem 0.75rem; font-size: var(--text-sm); font-weight: 500;
+  transition: background-color .15s; cursor: pointer;
+  &:disabled { cursor: not-allowed; opacity: .5; }
+}
+@utility btn-primary { background: var(--color-brand-600); color: white; &:hover:not(:disabled) { background: var(--color-brand-700); } }
+@utility btn-light { border: 1px solid var(--color-slate-300); background: white; color: var(--color-slate-700); &:hover:not(:disabled) { background: var(--color-slate-50); } }
+@utility btn-danger { background: var(--color-red-600); color: white; &:hover:not(:disabled) { background: var(--color-red-700); } }
+@utility card { border-radius: var(--radius-lg); border: 1px solid var(--color-slate-200); background: white; box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
+
+.table { width: 100%; text-align: left; font-size: var(--text-sm); }
+.table th { border-bottom: 1px solid var(--color-slate-200); background: var(--color-slate-50); padding: .5rem .75rem; font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--color-slate-500); white-space: nowrap; }
+.table td { border-bottom: 1px solid var(--color-slate-100); padding: .5rem .75rem; }
+
+/* Thermal token slip printing (80mm) */
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; left: 0; top: 0; width: 72mm; }
+  @page { margin: 4mm; }
+}

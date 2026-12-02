@@ -1,0 +1,54 @@
+# Hospital Management System (multi-hospital SaaS)
+
+Laravel 13 API (`backend/`) + React 19 / Vite / Tailwind 4 (`frontend/`).
+
+## Run (development)
+
+Two terminals:
+
+```powershell
+# 1) API  -> http://127.0.0.1:8000
+cd E:\hospital-ms\backend
+php artisan serve
+
+# 2) Web  -> http://localhost:5173  (proxies /api to :8000)
+cd E:\hospital-ms\frontend
+npm run dev
+```
+
+Open **http://localhost:5173**.
+
+Fresh database with demo data: `php artisan migrate:fresh --seed` (in `backend/`).
+Tests: `php artisan test` (backend), `npm run build` (frontend type-check + build).
+
+### Demo logins (change before going live)
+
+| Who | Email | Password |
+|---|---|---|
+| Platform super admin | admin@platform.test | admin12345 |
+| Demo hospital admin | admin@demo.test | demo12345 |
+| Demo receptionist | reception@demo.test | demo12345 |
+
+## How multi-hospital works
+
+- **Super admin** (`role = super_admin`, `hospital_id = null`) uses `/platform`: adds hospitals,
+  ticks which **modules** each gets (`config/hms.php`), sets **limits** (doctors, patients,
+  employees, user logins; empty = unlimited), subscription expiry, suspend/activate, reset admin password.
+- Every hospital-owned table has `hospital_id`; models use `BelongsToHospital`, which auto-filters
+  queries and fills `hospital_id`. `EnsureHospitalAccess` sets the tenant **before** route-model
+  binding (see `bootstrap/app.php`), so one hospital can never load another's records.
+- `module:xyz` middleware blocks APIs of modules the hospital doesn't have or the role can't use.
+  Role → module map is in `config/hms.php`.
+- `LimitGuard` blocks creating more doctors/patients/users than the plan allows.
+
+## Phase status
+
+- [x] **Phase 1** – Platform admin, hospitals/modules/limits, users & roles, doctors (fee, follow-up,
+  share %, referral %), patients (auto MR #), doctor-wise daily tokens, 80mm token slip, TV queue
+  screen, patient ledger + payments with reference #, cancel/refund, reports (daily cash by
+  method/user, doctor-wise OPD & share, referral commission, dues), CSV export.
+- [ ] **Phase 2** – Doctor payouts & doctor ledger (pay share, payable balance), referral payouts
+- [ ] **Phase 3** – Laboratory (tests, panels, ranges, sample → result → verified report print)
+- [ ] **Phase 4** – Medical store (medicines, batches/expiry, purchases, suppliers, POS, returns)
+- [ ] **Phase 5** – HRM (employees, attendance, leaves, payroll, salary slips) – counts toward employee limit
+- [ ] **Phase 6** – Expenses, P&L dashboard, PDF reports, MySQL + deployment

@@ -1,0 +1,79 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Hospital\DoctorController;
+use App\Http\Controllers\Hospital\PatientController;
+use App\Http\Controllers\Hospital\ReportController;
+use App\Http\Controllers\Hospital\UserController;
+use App\Http\Controllers\Hospital\VisitController;
+use App\Http\Controllers\Platform\HospitalController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('auth/me', [AuthController::class, 'me']);
+    Route::post('auth/logout', [AuthController::class, 'logout']);
+    Route::post('auth/change-password', [AuthController::class, 'changePassword']);
+
+    /*
+    | Platform (super admin): hospitals, modules, limits
+    */
+    Route::prefix('platform')->middleware('super_admin')->group(function () {
+        Route::get('meta', [HospitalController::class, 'meta']);
+        Route::get('dashboard', [HospitalController::class, 'dashboard']);
+        Route::get('hospitals', [HospitalController::class, 'index']);
+        Route::post('hospitals', [HospitalController::class, 'store']);
+        Route::get('hospitals/{hospital}', [HospitalController::class, 'show']);
+        Route::put('hospitals/{hospital}', [HospitalController::class, 'update']);
+        Route::patch('hospitals/{hospital}/status', [HospitalController::class, 'setStatus']);
+        Route::post('hospitals/{hospital}/reset-admin-password', [HospitalController::class, 'resetAdminPassword']);
+        Route::delete('hospitals/{hospital}', [HospitalController::class, 'destroy']);
+    });
+
+    /*
+    | Hospital side (every query auto-scoped to the user's hospital)
+    */
+    Route::middleware('hospital')->group(function () {
+        Route::get('dashboard', [ReportController::class, 'dashboard']);
+        Route::get('meta', fn () => [
+            'roles' => collect(config('hms.roles'))->map(fn ($l, $k) => ['key' => $k, 'label' => $l])->values(),
+            'payment_methods' => config('hms.payment_methods'),
+        ]);
+
+        Route::middleware('role:hospital_admin')->group(function () {
+            Route::apiResource('users', UserController::class)->except('show');
+        });
+
+        Route::middleware('module:opd')->group(function () {
+            Route::get('doctors', [DoctorController::class, 'index']);
+            Route::get('doctors/{doctor}', [DoctorController::class, 'show']);
+            Route::middleware('role:hospital_admin')->group(function () {
+                Route::post('doctors', [DoctorController::class, 'store']);
+                Route::put('doctors/{doctor}', [DoctorController::class, 'update']);
+                Route::delete('doctors/{doctor}', [DoctorController::class, 'destroy']);
+            });
+
+            Route::get('patients', [PatientController::class, 'index']);
+            Route::post('patients', [PatientController::class, 'store']);
+            Route::get('patients/{patient}', [PatientController::class, 'show']);
+            Route::put('patients/{patient}', [PatientController::class, 'update']);
+            Route::get('patients/{patient}/ledger', [PatientController::class, 'ledger']);
+            Route::post('patients/{patient}/payments', [PatientController::class, 'payment']);
+
+            Route::get('visits', [VisitController::class, 'index']);
+            Route::get('visits/quote', [VisitController::class, 'quote']);
+            Route::get('visits/queue', [VisitController::class, 'queue']);
+            Route::post('visits', [VisitController::class, 'store']);
+            Route::get('visits/{visit}', [VisitController::class, 'show']);
+            Route::patch('visits/{visit}/status', [VisitController::class, 'updateStatus']);
+        });
+
+        Route::prefix('reports')->middleware('module:reports')->group(function () {
+            Route::get('daily-cash', [ReportController::class, 'dailyCash']);
+            Route::get('doctor-opd', [ReportController::class, 'doctorOpd']);
+            Route::get('referrals', [ReportController::class, 'referrals']);
+            Route::get('dues', [ReportController::class, 'dues']);
+        });
+    });
+});

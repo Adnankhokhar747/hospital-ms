@@ -1,0 +1,147 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Pencil, Printer, Wallet } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { useParams } from 'react-router'
+import { PatientForm } from '../../components/PatientForm'
+import { Alert, Badge, Empty, Field, Modal, PageHeader, Stat } from '../../components/ui'
+import { api, errorMessage, money } from '../../lib/api'
+import type { LedgerRow, Patient } from '../../lib/types'
+
+type Detail = Patient & { balance: number; visits_count: number; last_visit: { visit_date: string; doctor: { name: string } } | null }
+type Ledger = { opening_balance: number; total_debit: number; total_credit: number; closing_balance: number; entries: LedgerRow[] }
+
+export default function PatientDetail() {
+  const { id } = useParams()
+  const qc = useQueryClient()
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [paying, setPaying] = useState(false)
+
+  const patient = useQuery({ queryKey: ['patient', id], queryFn: () => api.get<Detail>(`/patients/${id}`).then((r) => r.data) })
+  const ledger = useQuery({
+    queryKey: ['ledger', id, from, to],
+    queryFn: () => api.get<Ledger>(`/patients/${id}/ledger`, { params: { from: from || undefined, to: to || undefined } }).then((r) => r.data),
+  })
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['patient', id] })
+    qc.invalidateQueries({ queryKey: ['ledger', id] })
+  }
+
+  const p = patient.data
+  if (!p) return null
+  const bal = ledger.data?.closing_balance ?? p.balance
+
+  return (
+    <>
+      <PageHeader
+        title={p.name}
+        subtitle={`${p.mr_no} · ${p.phone ?? 'no phone'}${p.guardian_name ? ` · S/o, W/o ${p.guardian_name}` : ''}`}
+        actions={
+          <>
+            <button className="btn-light btn" onClick={() => setEditing(true)}><Pencil size={15} /> Edit</button>
+            <button className="btn-light btn" onClick={() => window.print()}><Printer size={15} /> Print ledger</button>
+            <button className="btn-primary btn" onClick={() => setPaying(true)}><Wallet size={15} /> Receive payment</button>
+          </>
+        }
+      />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Stat label="Balance" value={<span className={p.balance > 0 ? 'text-red-600' : 'text-emerald-600'}>Rs {money(Math.abs(p.balance))}</span>} hint={p.balance > 0 ? 'Patient owes' : p.balance < 0 ? 'Advance' : 'Clear'} />
+        <Stat label="Total visits" value={p.visits_count} />
+        <Stat label="Last visit" value={p.last_visit?.visit_date ?? '—'} hint={p.last_visit?.doctor.name} />
+        <Stat label="Gender / Age" value={<span className="capitalize">{p.gender ?? '—'} {p.age ? `/ ${p.age}` : ''}</span>} hint={p.blood_group ? `Blood ${p.blood_group}` : undefined} />
+      </div>
+
+      <div className="card print-area mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-4">
+          <h2 className="font-semibold">Patient ledger — {p.name} ({p.mr_no})</h2>
+          <div className="flex gap-2 print:hidden">
+            <input type="date" className="input w-auto" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <input type="date" className="input w-auto" value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="table">
+            <thead>
+              <tr><th>Date</th><th>Description</th><th>Type</th><th>Method / Ref</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th><th>By</th></tr>
+            </thead>
+            <tbody>
+              {!!ledger.data?.opening_balance && (
+                <tr className="bg-slate-50"><td colSpan={6} className="font-medium">Opening balance</td><td className="text-right font-medium">{money(ledger.data.opening_balance)}</td><td /></tr>
+              )}
+              {ledger.data?.entries.map((e) => (
+                <tr key={e.id}>
+                  <td className="whitespace-nowrap">{e.entry_date}</td>
+                  <td>{e.description}</td>
+                  <td><Badge value={e.entry_type} /> <span className="text-xs uppercase text-slate-400">{e.module}</span></td>
+                  <td className="text-xs">{e.payment_method ?? ''} {e.reference_no ? `· ${e.reference_no}` : ''}</td>
+                  <td className="text-right">{Number(e.debit) ? money(e.debit) : ''}</td>
+                  <td className="text-right">{Number(e.credit) ? money(e.credit) : ''}</td>
+                  <td className="text-right font-medium">{money(e.balance)}</td>
+                  <td className="text-xs text-slate-500">{e.creator?.name}</td>
+                </tr>
+              ))}
+            </tbody>
+            {ledger.data && (
+              <tfoot>
+                <tr className="font-semibold">
+                  <td colSpan={4} className="px-3 py-2">Total</td>
+                  <td className="px-3 py-2 text-right">{money(ledger.data.total_debit)}</td>
+                  <td className="px-3 py-2 text-right">{money(ledger.data.total_credit)}</td>
+                  <td className="px-3 py-2 text-right">{money(bal)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            )}
+          </table>
+          {ledger.isSuccess && ledger.data.entries.length === 0 && <Empty>No ledger entries.</Empty>}
+        </div>
+      </div>
+
+      <Modal open={editing} title="Edit patient" onClose={() => setEditing(false)} wide>
+        <PatientForm patient={p} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); refresh() }} />
+      </Modal>
+      {paying && <PaymentForm patientId={p.id} balance={p.balance} onClose={() => setPaying(false)} onSaved={() => { setPaying(false); refresh() }} />}
+    </>
+  )
+}
+
+function PaymentForm({ patientId, balance, onClose, onSaved }: { patientId: number; balance: number; onClose: () => void; onSaved: () => void }) {
+  const [amount, setAmount] = useState(balance > 0 ? String(balance) : '')
+  const [method, setMethod] = useState('cash')
+  const [reference, setReference] = useState('')
+  const [description, setDescription] = useState('')
+  const [error, setError] = useState('')
+
+  const save = useMutation({
+    mutationFn: () => api.post(`/patients/${patientId}/payments`, { amount: Number(amount), payment_method: method, reference_no: reference || null, description: description || null }),
+    onSuccess: onSaved,
+    onError: (e) => setError(errorMessage(e)),
+  })
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    save.mutate()
+  }
+
+  return (
+    <Modal open title="Receive payment" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <Alert>{error}</Alert>
+        <Field label={`Amount (current balance Rs ${money(balance)})`}><input className="input" type="number" min={1} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required autoFocus /></Field>
+        <Field label="Method">
+          <select className="input" value={method} onChange={(e) => setMethod(e.target.value)}>
+            <option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="online">Online</option>
+          </select>
+        </Field>
+        {method !== 'cash' && <Field label="Reference / transaction # *"><input className="input" value={reference} onChange={(e) => setReference(e.target.value)} required /></Field>}
+        <Field label="Note"><input className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Payment received" /></Field>
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" className="btn-light btn" onClick={onClose}>Cancel</button>
+          <button className="btn-primary btn" disabled={save.isPending}>Save payment</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

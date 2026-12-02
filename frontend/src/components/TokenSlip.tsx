@@ -1,0 +1,59 @@
+import { Printer } from 'lucide-react'
+import { money } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import type { Visit } from '../lib/types'
+import { Modal } from './ui'
+
+/** 80mm thermal token slip. */
+export function TokenSlip({ visit, onClose }: { visit: Visit; onClose: () => void }) {
+  const { user } = useAuth()
+  const h = user?.hospital
+  const due = Number(visit.net_amount) - Number(visit.paid_amount)
+
+  return (
+    <Modal open title={`Token #${visit.token_no} booked`} onClose={onClose}>
+      <div className="print-area mx-auto w-[72mm] rounded border border-dashed border-slate-300 p-3 font-mono text-[12px] leading-snug text-black">
+        <div className="text-center">
+          <div className="text-[15px] font-bold">{h?.name}</div>
+          {h?.address && <div>{h.address}</div>}
+          {h?.phone && <div>Ph: {h.phone}</div>}
+        </div>
+        <div className="my-2 border-t border-dashed border-black" />
+        <div className="text-center">
+          <div>{visit.doctor.name}</div>
+          {visit.doctor.room_no && <div>Room {visit.doctor.room_no}</div>}
+          <div className="my-1 text-[34px] font-bold leading-none">{visit.token_no}</div>
+          <div className="uppercase">{visit.visit_type === 'followup' ? 'Follow-up' : 'New visit'}</div>
+        </div>
+        <div className="my-2 border-t border-dashed border-black" />
+        <Row k="MR #" v={visit.patient.mr_no} />
+        <Row k="Patient" v={visit.patient.name} />
+        <Row k="Date" v={new Date(visit.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })} />
+        {visit.referred_by && <Row k="Ref by" v={visit.referred_by.name} />}
+        <div className="my-2 border-t border-dashed border-black" />
+        <Row k="Fee" v={money(visit.fee)} />
+        {Number(visit.discount) > 0 && <Row k="Discount" v={`-${money(visit.discount)}`} />}
+        <Row k="Net" v={money(visit.net_amount)} bold />
+        <Row k="Paid" v={money(visit.paid_amount)} />
+        {due > 0 && <Row k="Balance" v={money(due)} bold />}
+        <div className="my-2 border-t border-dashed border-black" />
+        <div className="text-center text-[11px]">Please wait for your turn. Get well soon.</div>
+      </div>
+      <div className="mt-4 flex justify-end gap-2">
+        <button className="btn-light btn" onClick={onClose}>Close</button>
+        <button className="btn-primary btn" onClick={() => window.print()} autoFocus>
+          <Printer size={16} /> Print
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+function Row({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-2 ${bold ? 'font-bold' : ''}`}>
+      <span>{k}</span>
+      <span className="text-right">{v}</span>
+    </div>
+  )
+}
