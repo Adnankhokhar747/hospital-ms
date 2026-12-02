@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, Building2, ClipboardList, FlaskConical, LayoutDashboard, LogOut, Menu, Pill,
-  Stethoscope, Ticket, UserCog, Users as UsersIcon, HandCoins, TestTube, ListChecks, ShoppingCart, Receipt, Truck, PackagePlus, PieChart, IdCard, CalendarCheck, CalendarOff, Wallet, Coins, Settings2, FileBarChart,
+  Stethoscope, Ticket, UserCog, Users as UsersIcon, HandCoins, TestTube, ListChecks, ShoppingCart, Receipt, Truck, PackagePlus, PieChart, IdCard, CalendarCheck, CalendarOff, Wallet, Coins, Settings2, FileBarChart, ReceiptText, TrendingUp,
 } from 'lucide-react'
 import { useState, type ComponentType } from 'react'
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
@@ -145,6 +145,12 @@ export function HospitalLayout() {
       { to: '/app/hrm/advances', label: 'Advances', icon: Coins },
       { to: '/app/hrm/reports', label: 'HR Reports', icon: FileBarChart },
       { to: '/app/hrm/setup', label: 'HR Setup', icon: Settings2 },
+    )
+  }
+  if (hasModule('finance')) {
+    items.push(
+      { to: '/app/finance/expenses', label: 'Expenses', icon: ReceiptText },
+      { to: '/app/finance/profit-loss', label: 'Profit & Loss', icon: TrendingUp },
     )
   }
   if (hasModule('reports')) items.push({ to: '/app/reports', label: 'Reports', icon: BarChart3 })

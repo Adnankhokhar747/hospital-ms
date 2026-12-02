@@ -11,6 +11,7 @@ return [
         'laboratory' => 'Laboratory',
         'pharmacy' => 'Medical Store / Pharmacy',
         'hrm' => 'HRM & Payroll',
+        'finance' => 'Expenses & Profit / Loss',
         'reports' => 'Reports',
     ],
 
@@ -31,11 +32,14 @@ return [
         'doctor' => ['opd', 'doctor_share'], // doctor sees only his own earnings
         'lab' => ['laboratory'],
         'pharmacist' => ['pharmacy'],
-        'accountant' => ['opd', 'laboratory', 'pharmacy', 'doctor_share', 'reports', 'hrm'], // hrm: pays salaries & advances, read-only otherwise
+        'accountant' => ['opd', 'laboratory', 'pharmacy', 'doctor_share', 'reports', 'hrm', 'finance'], // hrm: pays salaries & advances, read-only otherwise
         'hr' => ['hrm'],
     ],
 
     'payment_methods' => ['cash', 'card', 'bank', 'online'],
+
+    'default_expense_categories' => ['Rent', 'Electricity', 'Gas', 'Water', 'Internet & Phone', 'Repair & Maintenance',
+        'Cleaning & Laundry', 'Stationery & Printing', 'Medical Consumables', 'Fuel & Transport', 'Food & Refreshment', 'Marketing', 'Taxes & Fees', 'Miscellaneous'],
 
     'hrm' => [
         'late_grace_minutes' => 15, // check-in later than duty start + grace = late

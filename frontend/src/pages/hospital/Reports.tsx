@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { Download, Printer } from 'lucide-react'
+import { Download, FileDown, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Empty, PageHeader, Stat } from '../../components/ui'
 import { api, money, today } from '../../lib/api'
 import { downloadCsv } from '../../lib/csv'
+import { downloadPdf } from '../../lib/pdf'
 
 const reports = [
   { key: 'daily-cash', label: 'Daily cash / collection' },
@@ -50,7 +51,7 @@ export default function Reports() {
 
 type Cash = {
   received: number; refunded: number; net: number
-  doctor_payouts: number; doctor_payouts_cash: number; supplier_payments: number; supplier_payments_cash: number; salaries?: number; salaries_cash?: number; advances?: number; advances_cash?: number; cash_in_hand: number
+  doctor_payouts: number; doctor_payouts_cash: number; supplier_payments: number; supplier_payments_cash: number; salaries: number; salaries_cash: number; advances: number; advances_cash: number; expenses: number; expenses_cash: number; cash_in_hand: number
   by_method: Record<string, number>; by_user: Record<string, number>; by_module: Record<string, number>
   entries: { key: string; date: string; module: string; patient: { id: number; mr_no: string; name: string } | null; party: string | null; description: string; method: string | null; reference_no: string | null; in: number; out: number; user: string | null }[]
 }
@@ -69,14 +70,15 @@ function DailyCash({ from, to }: { from: string; to: string }) {
   )
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-8">
         <Stat label="Received" value={money(data.received)} />
         <Stat label="Refunded" value={money(data.refunded)} />
         <Stat label="Net collection" value={money(data.net)} />
         <Stat label="Doctor payouts" value={money(data.doctor_payouts)} hint={`${money(data.doctor_payouts_cash)} in cash`} />
         <Stat label="Supplier payments" value={money(data.supplier_payments)} hint={`${money(data.supplier_payments_cash)} in cash`} />
-        <Stat label="Salaries & advances" value={money((data.salaries ?? 0) + (data.advances ?? 0))} hint={`${money((data.salaries_cash ?? 0) + (data.advances_cash ?? 0))} in cash`} />
-        <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Cash in − refunds − all cash paid out (doctors, suppliers, salaries, advances)" />
+        <Stat label="Salaries & advances" value={money(data.salaries + data.advances)} hint={`${money(data.salaries_cash + data.advances_cash)} in cash`} />
+        <Stat label="Expenses" value={money(data.expenses)} hint={`${money(data.expenses_cash)} in cash`} />
+        <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Cash in − refunds − all cash paid out (doctors, suppliers, salaries, advances, expenses)" />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <Breakdown title="By payment method" obj={data.by_method} />
@@ -84,7 +86,8 @@ function DailyCash({ from, to }: { from: string; to: string }) {
         <Breakdown title="By module" obj={data.by_module} />
       </div>
       <div className="card mt-4 overflow-x-auto">
-        <div className="flex justify-end p-2 print:hidden">
+        <div className="flex justify-end gap-2 p-2 print:hidden">
+          <button className="btn-light btn" onClick={() => downloadPdf('/reports/daily-cash/pdf', { from, to }, `cash-${from}-${to}`)}><FileDown size={15} /> PDF</button>
           <button className="btn-light btn" onClick={() => downloadCsv(`cash-${from}-${to}`, ['Date', 'Module', 'MR', 'Patient / customer', 'Description', 'Method', 'Reference', 'Received', 'Refunded', 'User'],
             data.entries.map((e) => [e.date, e.module, e.patient?.mr_no, e.party, e.description, e.method, e.reference_no, e.in, e.out, e.user]))}>
             <Download size={15} /> Excel (CSV)

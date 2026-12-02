@@ -9,6 +9,8 @@ use App\Http\Controllers\Hospital\PatientController;
 use App\Http\Controllers\Hospital\ReportController;
 use App\Http\Controllers\Hospital\UserController;
 use App\Http\Controllers\Hospital\VisitController;
+use App\Http\Controllers\Finance\ExpenseController;
+use App\Http\Controllers\Finance\FinanceController;
 use App\Http\Controllers\Hrm\AdvanceController;
 use App\Http\Controllers\Hrm\AttendanceController;
 use App\Http\Controllers\Hrm\EmployeeController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\Hrm\HrmReportController;
 use App\Http\Controllers\Hrm\HrSetupController;
 use App\Http\Controllers\Hrm\LeaveController;
 use App\Http\Controllers\Hrm\PayrollController;
+use App\Http\Controllers\PdfController;
 use App\Http\Controllers\Pharmacy\MedicineController;
 use App\Http\Controllers\Pharmacy\PharmacyReportController;
 use App\Http\Controllers\Pharmacy\PurchaseController;
@@ -217,11 +220,31 @@ Route::middleware('auth:sanctum')->group(function () {
                 Route::put('payslips/{slip}', [PayrollController::class, 'updateSlip']);
             });
             Route::delete('advances/{advance}', [AdvanceController::class, 'destroy'])->middleware('role:hospital_admin');
+            Route::get('payslips/{slip}/pdf', [PdfController::class, 'payslip']);
+        });
+
+        // Finance: expenses, profit & loss, cash flow (hospital admin + accountant)
+        Route::prefix('finance')->middleware('module:finance')->group(function () {
+            Route::get('expenses', [ExpenseController::class, 'index']);
+            Route::post('expenses', [ExpenseController::class, 'store']);
+            Route::put('expenses/{expense}', [ExpenseController::class, 'update']);
+            Route::delete('expenses/{expense}', [ExpenseController::class, 'destroy'])->middleware('role:hospital_admin');
+            Route::get('categories', [ExpenseController::class, 'categories']);
+            Route::post('categories', [ExpenseController::class, 'storeCategory']);
+            Route::post('categories/defaults', [ExpenseController::class, 'importDefaults']);
+            Route::put('categories/{category}', [ExpenseController::class, 'updateCategory']);
+            Route::delete('categories/{category}', [ExpenseController::class, 'destroyCategory']);
+            Route::get('profit-loss', [FinanceController::class, 'profitLoss']);
+            Route::get('trend', [FinanceController::class, 'trend']);
+            Route::get('cash-flow', [FinanceController::class, 'cashFlow']);
+            Route::get('pdf/profit-loss', [PdfController::class, 'profitLoss']);
+            Route::get('pdf/expenses', [PdfController::class, 'expenses']);
         });
 
         Route::prefix('reports')->middleware('module:reports')->group(function () {
             Route::get('lab-tests', [ReportController::class, 'labTests']);
             Route::get('daily-cash', [ReportController::class, 'dailyCash']);
+            Route::get('daily-cash/pdf', [PdfController::class, 'dailyCash']);
             Route::get('doctor-opd', [ReportController::class, 'doctorOpd']);
             Route::get('referrals', [ReportController::class, 'referrals']);
             Route::get('dues', [ReportController::class, 'dues']);

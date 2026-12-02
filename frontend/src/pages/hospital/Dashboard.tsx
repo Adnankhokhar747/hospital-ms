@@ -24,6 +24,11 @@ export default function HospitalDashboard() {
     queryFn: () => api.get<{ employees: number; present: number; late: number; absent: number; on_leave: number; not_marked: number; pending_leaves: number; unpaid_salaries: number; monthly_salary_bill: number }>('/hrm/dashboard').then((r) => r.data),
     enabled: hasModule('hrm'), refetchInterval: 60000,
   })
+  const fin = useQuery({
+    queryKey: ['profit-loss', 'dashboard'],
+    queryFn: () => api.get<{ income: { total: number }; net_profit: number; operating_expenses: { by_category: Record<string, number> } }>('/finance/profit-loss').then((r) => r.data),
+    enabled: hasModule('finance'),
+  })
   const max = Math.max(1, ...(data?.last_7_days.map((d) => d.collection) ?? [1]))
 
   return (
@@ -43,6 +48,10 @@ export default function HospitalDashboard() {
             <Stat label="Lab orders today" value={data?.today.lab_orders ?? '—'} />
             <Stat label="Lab reports pending" value={<Link to="/app/lab" className="hover:text-brand-700">{data?.today.lab_pending ?? '—'}</Link>} hint="Not yet verified (all days)" />
           </>
+        )}
+        {fin.data && (
+          <Stat label="This month profit / loss" value={<Link to="/app/finance/profit-loss" className={fin.data.net_profit >= 0 ? 'text-emerald-600' : 'text-red-600'}>Rs {money(fin.data.net_profit)}</Link>}
+            hint={`Income Rs ${money(fin.data.income.total)} · expenses Rs ${money(Object.values(fin.data.operating_expenses.by_category).reduce((a, b) => a + b, 0))}`} />
         )}
         {hr.data && (
           <>

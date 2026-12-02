@@ -41,6 +41,8 @@ import PayrollRunDetail from './pages/hrm/PayrollRunDetail'
 import Advances from './pages/hrm/Advances'
 import HrSetup from './pages/hrm/HrSetup'
 import HrReports from './pages/hrm/HrReports'
+import Expenses from './pages/finance/Expenses'
+import ProfitLoss from './pages/finance/ProfitLoss'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
@@ -106,6 +108,8 @@ const router = createBrowserRouter([
       { path: 'hrm/advances', element: <Advances /> },
       { path: 'hrm/setup', element: <HrSetup /> },
       { path: 'hrm/reports', element: <HrReports /> },
+      { path: 'finance/expenses', element: <Expenses /> },
+      { path: 'finance/profit-loss', element: <ProfitLoss /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

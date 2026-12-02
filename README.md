@@ -19,6 +19,7 @@ npm run dev
 Open **http://localhost:5173**.
 
 Fresh database with demo data: `php artisan migrate:fresh --seed` (in `backend/`).
+Going live on a server: see **DEPLOY.md** (never run the demo seeder in production).
 Tests: `php artisan test` (backend), `npm run build` (frontend type-check + build).
 
 ### Demo logins (change before going live)
@@ -81,4 +82,11 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
   recalculate, finalize, reopen, pay by cash / bank with reference), printable salary slips, payroll register CSV,
   reports (salary & advance payments, department-wise cost, leave balances); daily cash subtracts cash salaries and
   advances. Rules in `config/hms.php` → `hrm`.
-- [ ] **Phase 6** – Expenses, P&L dashboard, PDF reports, MySQL + deployment
+- [x] **Phase 6** – Finance (module `finance`): expense categories and vouchers (reference required for non-cash),
+  profit & loss (OPD + lab + medicine income − doctor shares / referral commission − medicine cost − salaries −
+  expenses), cash flow, 6-month trend, dashboard profit tile; server PDFs (profit & loss, cash report, expenses,
+  salary slip); daily cash includes expenses; timezone `Asia/Karachi` (`APP_TIMEZONE`); production setup:
+  `.env.production.example` (MySQL), `php artisan hms:install` (super admin, no demo data), daily
+  `hms:backup` (SQLite copy / mysqldump, 14 kept), `deploy/nginx.conf`, `deploy/deploy.sh` and **DEPLOY.md**.
+
+All planned phases are complete.

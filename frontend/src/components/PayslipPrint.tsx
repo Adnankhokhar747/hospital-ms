@@ -1,7 +1,8 @@
-import { Printer } from 'lucide-react'
+import { FileDown, Printer } from 'lucide-react'
 import { money } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { monthLabel, type Payslip } from '../lib/hrm'
+import { downloadPdf } from '../lib/pdf'
 import { Modal } from './ui'
 
 /** Salary slip (A4 / half page). */
@@ -86,6 +87,7 @@ export function PayslipPrint({ slip, onClose }: { slip: Payslip; onClose: () => 
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn-light btn" onClick={onClose}>Close</button>
+        <button className="btn-light btn" onClick={() => downloadPdf(`/hrm/payslips/${slip.id}/pdf`, {}, `salary-slip-${slip.slip_no}`)}><FileDown size={16} /> PDF</button>
         <button className="btn-primary btn" onClick={() => window.print()} autoFocus><Printer size={16} /> Print</button>
       </div>
     </Modal>

@@ -10,6 +10,7 @@ use App\Models\Hospital;
 use App\Models\User;
 use App\Models\Medicine;
 use App\Models\Supplier;
+use App\Services\FinanceService;
 use App\Services\HrmService;
 use App\Services\LabService;
 use App\Services\PharmacyService;
@@ -156,6 +157,24 @@ class DatabaseSeeder extends Seeder
                     if ($i === 2 && $day->day === 12) $status = 'half_day';
                     Attendance::create(['employee_id' => $e->id, 'hospital_id' => $hospital->id, 'date' => $day->toDateString(), 'status' => $status]);
                 }
+            }
+        }
+
+        // Finance: standard expense heads and a few running expenses this month
+        $finance = app(FinanceService::class);
+        $finance->importDefaultCategories();
+        if (! \App\Models\Expense::exists()) {
+            $cat = \App\Models\ExpenseCategory::pluck('id', 'name');
+            $accounts = User::where('email', 'accounts@demo.test')->first();
+            foreach ([
+                ['Electricity', 18500, 'bank', 'LESCO-NOV', 'LESCO', 'Electricity bill'],
+                ['Cleaning & Laundry', 3200, 'cash', null, 'City Laundry', 'Bed sheets & uniforms'],
+                ['Stationery & Printing', 1450, 'cash', null, 'Al-Noor Stationers', 'Token slips & registers'],
+            ] as [$c, $amt, $method, $ref, $to, $desc]) {
+                $finance->addExpense([
+                    'expense_date' => today()->startOfMonth()->toDateString(), 'expense_category_id' => $cat[$c], 'amount' => $amt,
+                    'payment_method' => $method, 'reference_no' => $ref, 'paid_to' => $to, 'description' => $desc,
+                ], $accounts->id);
             }
         }
 
