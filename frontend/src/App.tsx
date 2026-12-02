@@ -21,6 +21,17 @@ import LabBooking from './pages/lab/LabBooking'
 import LabOrders from './pages/lab/LabOrders'
 import LabOrderDetail from './pages/lab/LabOrderDetail'
 import LabTests from './pages/lab/LabTests'
+import Pos from './pages/pharmacy/Pos'
+import Sales from './pages/pharmacy/Sales'
+import SaleDetail from './pages/pharmacy/SaleDetail'
+import Medicines from './pages/pharmacy/Medicines'
+import MedicineDetail from './pages/pharmacy/MedicineDetail'
+import Purchases from './pages/pharmacy/Purchases'
+import NewPurchase from './pages/pharmacy/NewPurchase'
+import PurchaseDetail from './pages/pharmacy/PurchaseDetail'
+import Suppliers from './pages/pharmacy/Suppliers'
+import SupplierLedger from './pages/pharmacy/SupplierLedger'
+import PharmacyReports from './pages/pharmacy/PharmacyReports'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
@@ -64,6 +75,18 @@ const router = createBrowserRouter([
       { path: 'lab/new', element: <LabBooking /> },
       { path: 'lab/orders/:id', element: <LabOrderDetail /> },
       { path: 'lab/tests', element: <LabTests /> },
+      { path: 'pharmacy', element: <Navigate to="/app/pharmacy/sales" replace /> },
+      { path: 'pharmacy/pos', element: <Pos /> },
+      { path: 'pharmacy/sales', element: <Sales /> },
+      { path: 'pharmacy/sales/:id', element: <SaleDetail /> },
+      { path: 'pharmacy/medicines', element: <Medicines /> },
+      { path: 'pharmacy/medicines/:id', element: <MedicineDetail /> },
+      { path: 'pharmacy/purchases', element: <Purchases /> },
+      { path: 'pharmacy/purchases/new', element: <NewPurchase /> },
+      { path: 'pharmacy/purchases/:id', element: <PurchaseDetail /> },
+      { path: 'pharmacy/suppliers', element: <Suppliers /> },
+      { path: 'pharmacy/suppliers/:id', element: <SupplierLedger /> },
+      { path: 'pharmacy/reports', element: <PharmacyReports /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

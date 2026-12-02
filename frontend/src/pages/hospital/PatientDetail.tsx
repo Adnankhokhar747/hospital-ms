@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../../lib/auth'
 import type { LabOrder } from '../../lib/lab'
+import type { Sale } from '../../lib/pharmacy'
 import { PatientForm } from '../../components/PatientForm'
 import { Alert, Badge, Empty, Field, Modal, PageHeader, Stat } from '../../components/ui'
 import { api, errorMessage, money } from '../../lib/api'
@@ -56,6 +57,7 @@ export default function PatientDetail() {
       </div>
 
       {hasModule('laboratory') && <PatientLabHistory patientId={p.id} />}
+      {hasModule('pharmacy') && <PatientMedicineBills patientId={p.id} />}
 
       <div className="card print-area mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-4">
@@ -130,6 +132,34 @@ function PatientLabHistory({ patientId }: { patientId: number }) {
               <td className="text-xs">{o.items.map((i) => i.test_name).join(', ')}</td>
               <td className="text-right">{money(o.net_amount)}</td>
               <td><Badge value={o.status} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function PatientMedicineBills({ patientId }: { patientId: number }) {
+  const { data } = useQuery({
+    queryKey: ['pharmacy-sales', 'patient', patientId],
+    queryFn: () => api.get<Sale[]>('/pharmacy/sales', { params: { patient_id: patientId } }).then((r) => r.data),
+  })
+  if (!data?.length) return null
+  return (
+    <div className="card mt-6 overflow-x-auto print:hidden">
+      <div className="border-b border-slate-200 p-4 font-semibold">Medicine bills</div>
+      <table className="table">
+        <thead><tr><th>Bill</th><th>Date</th><th className="text-right">Items</th><th className="text-right">Net</th><th className="text-right">Paid</th><th className="text-right">Returned</th></tr></thead>
+        <tbody>
+          {data.map((s) => (
+            <tr key={s.id}>
+              <td><Link to={`/app/pharmacy/sales/${s.id}`} className="font-mono text-xs font-medium hover:text-brand-700">{s.sale_no}</Link></td>
+              <td>{s.sale_date}</td>
+              <td className="text-right">{s.items_count}</td>
+              <td className="text-right">{money(s.net_amount)}</td>
+              <td className="text-right">{money(s.paid_amount)}</td>
+              <td className="text-right">{Number(s.returned_amount) ? money(s.returned_amount) : ''}</td>
             </tr>
           ))}
         </tbody>

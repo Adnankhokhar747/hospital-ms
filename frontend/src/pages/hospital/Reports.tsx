@@ -50,9 +50,9 @@ export default function Reports() {
 
 type Cash = {
   received: number; refunded: number; net: number
-  doctor_payouts: number; doctor_payouts_cash: number; cash_in_hand: number
+  doctor_payouts: number; doctor_payouts_cash: number; supplier_payments: number; supplier_payments_cash: number; cash_in_hand: number
   by_method: Record<string, number>; by_user: Record<string, number>; by_module: Record<string, number>
-  entries: { id: number; entry_date: string; entry_type: string; description: string; debit: string; credit: string; payment_method: string | null; reference_no: string | null; patient: { id: number; mr_no: string; name: string }; creator: { name: string } | null }[]
+  entries: { key: string; date: string; module: string; patient: { id: number; mr_no: string; name: string } | null; party: string | null; description: string; method: string | null; reference_no: string | null; in: number; out: number; user: string | null }[]
 }
 
 function DailyCash({ from, to }: { from: string; to: string }) {
@@ -69,12 +69,13 @@ function DailyCash({ from, to }: { from: string; to: string }) {
   )
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
         <Stat label="Received" value={money(data.received)} />
         <Stat label="Refunded" value={money(data.refunded)} />
         <Stat label="Net collection" value={money(data.net)} />
         <Stat label="Doctor payouts" value={money(data.doctor_payouts)} hint={`${money(data.doctor_payouts_cash)} in cash`} />
-        <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Cash received − refunds − cash payouts" />
+        <Stat label="Supplier payments" value={money(data.supplier_payments)} hint={`${money(data.supplier_payments_cash)} in cash`} />
+        <Stat label="Cash in hand" value={money(data.cash_in_hand)} hint="Cash in − refunds − cash payouts − cash supplier payments" />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <Breakdown title="By payment method" obj={data.by_method} />
@@ -83,23 +84,23 @@ function DailyCash({ from, to }: { from: string; to: string }) {
       </div>
       <div className="card mt-4 overflow-x-auto">
         <div className="flex justify-end p-2 print:hidden">
-          <button className="btn-light btn" onClick={() => downloadCsv(`cash-${from}-${to}`, ['Date', 'MR', 'Patient', 'Description', 'Method', 'Reference', 'Received', 'Refunded', 'User'],
-            data.entries.map((e) => [e.entry_date, e.patient?.mr_no, e.patient?.name, e.description, e.payment_method, e.reference_no, e.credit, e.debit, e.creator?.name]))}>
+          <button className="btn-light btn" onClick={() => downloadCsv(`cash-${from}-${to}`, ['Date', 'Module', 'MR', 'Patient / customer', 'Description', 'Method', 'Reference', 'Received', 'Refunded', 'User'],
+            data.entries.map((e) => [e.date, e.module, e.patient?.mr_no, e.party, e.description, e.method, e.reference_no, e.in, e.out, e.user]))}>
             <Download size={15} /> Excel (CSV)
           </button>
         </div>
         <table className="table">
-          <thead><tr><th>Date</th><th>Patient</th><th>Description</th><th>Method / Ref</th><th className="text-right">Received</th><th className="text-right">Refunded</th><th>User</th></tr></thead>
+          <thead><tr><th>Date</th><th>Patient / customer</th><th>Description</th><th>Method / Ref</th><th className="text-right">Received</th><th className="text-right">Refunded</th><th>User</th></tr></thead>
           <tbody>
             {data.entries.map((e) => (
-              <tr key={e.id}>
-                <td>{e.entry_date}</td>
-                <td><Link to={`/app/patients/${e.patient?.id}`}>{e.patient?.name}</Link> <span className="text-xs text-slate-500">{e.patient?.mr_no}</span></td>
-                <td>{e.description}</td>
-                <td className="text-xs">{e.payment_method} {e.reference_no && `· ${e.reference_no}`}</td>
-                <td className="text-right">{Number(e.credit) ? money(e.credit) : ''}</td>
-                <td className="text-right">{Number(e.debit) ? money(e.debit) : ''}</td>
-                <td className="text-xs">{e.creator?.name}</td>
+              <tr key={e.key}>
+                <td>{e.date}</td>
+                <td>{e.patient ? <><Link to={`/app/patients/${e.patient.id}`}>{e.patient.name}</Link> <span className="text-xs text-slate-500">{e.patient.mr_no}</span></> : e.party}</td>
+                <td>{e.description} <span className="text-xs capitalize text-slate-400">· {e.module}</span></td>
+                <td className="text-xs">{e.method} {e.reference_no && `· ${e.reference_no}`}</td>
+                <td className="text-right">{Number(e.in) ? money(e.in) : ''}</td>
+                <td className="text-right">{Number(e.out) ? money(e.out) : ''}</td>
+                <td className="text-xs">{e.user}</td>
               </tr>
             ))}
           </tbody>

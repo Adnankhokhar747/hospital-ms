@@ -31,7 +31,7 @@ return [
         'doctor' => ['opd', 'doctor_share'], // doctor sees only his own earnings
         'lab' => ['laboratory'],
         'pharmacist' => ['pharmacy'],
-        'accountant' => ['opd', 'laboratory', 'doctor_share', 'reports'],
+        'accountant' => ['opd', 'laboratory', 'pharmacy', 'doctor_share', 'reports'],
         'hr' => ['hrm'],
     ],
 

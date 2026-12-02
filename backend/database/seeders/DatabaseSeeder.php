@@ -5,7 +5,10 @@ namespace Database\Seeders;
 use App\Models\Doctor;
 use App\Models\Hospital;
 use App\Models\User;
+use App\Models\Medicine;
+use App\Models\Supplier;
 use App\Services\LabService;
+use App\Services\PharmacyService;
 use App\Support\Tenant;
 use Illuminate\Database\Seeder;
 
@@ -73,9 +76,46 @@ class DatabaseSeeder extends Seeder
             'hospital_id' => $hospital->id, 'name' => 'Lab Technician', 'password' => 'demo12345', 'role' => 'lab',
         ]);
 
+        User::updateOrCreate(['email' => 'pharmacy@demo.test'], [
+            'hospital_id' => $hospital->id, 'name' => 'Pharmacist', 'password' => 'demo12345', 'role' => 'pharmacist',
+        ]);
+
         // Standard lab test list for the demo hospital
         Tenant::set($hospital);
         app(LabService::class)->importDefaults();
+
+        // Demo medical store: a supplier, some medicines and one opening purchase
+        if (! Medicine::exists()) {
+            $supplier = Supplier::create(['name' => 'Demo Pharma Distributors', 'phone' => '0300-1111111']);
+            $meds = [
+                // name, generic, form, strength, company, pack, reorder, cost/unit, sale/unit, qty
+                ['Panadol', 'Paracetamol', 'Tablet', '500mg', 'GSK', 200, 100, 1.6, 2.2, 1000],
+                ['Brufen', 'Ibuprofen', 'Tablet', '400mg', 'Abbott', 100, 50, 3.5, 4.8, 500],
+                ['Augmentin', 'Amoxicillin + Clavulanate', 'Tablet', '625mg', 'GSK', 6, 30, 42, 55, 120],
+                ['Flagyl', 'Metronidazole', 'Tablet', '400mg', 'Sanofi', 100, 50, 2.1, 3, 400],
+                ['Risek', 'Omeprazole', 'Capsule', '20mg', 'Getz', 14, 28, 14, 19, 140],
+                ['Calpol Syrup', 'Paracetamol', 'Syrup', '120mg/5ml', 'GSK', 1, 10, 75, 98, 40],
+                ['ORS Sachet', 'Oral rehydration salts', 'Sachet', '', 'Searle', 20, 40, 18, 25, 200],
+                ['Ceftriaxone Inj', 'Ceftriaxone', 'Injection', '1g', 'Bosch', 1, 10, 180, 240, 30],
+                ['Glucophage', 'Metformin', 'Tablet', '500mg', 'Merck', 50, 50, 3, 4.2, 300],
+                ['Ventolin Inhaler', 'Salbutamol', 'Inhaler', '100mcg', 'GSK', 1, 5, 380, 480, 12],
+            ];
+            $items = [];
+            foreach ($meds as $i => [$name, $generic, $form, $strength, $company, $pack, $reorder, $cost, $sale, $qty]) {
+                $m = Medicine::create([
+                    'name' => $name, 'generic_name' => $generic, 'form' => $form, 'strength' => $strength ?: null,
+                    'manufacturer' => $company, 'pack_size' => $pack, 'reorder_level' => $reorder,
+                    'purchase_price' => $cost, 'sale_price' => $sale, 'rack' => 'A'.($i + 1),
+                ]);
+                $items[] = [
+                    'medicine_id' => $m->id, 'batch_no' => 'B'.(2600 + $i), 'qty' => $qty, 'bonus_qty' => 0,
+                    'expiry_date' => now()->addMonths($i === 4 ? 1 : 18)->toDateString(), // one batch near expiry for the report
+                    'purchase_price' => $cost, 'sale_price' => $sale,
+                ];
+            }
+            $admin = User::where('email', 'admin@demo.test')->first();
+            app(PharmacyService::class)->purchase(['supplier_id' => $supplier->id, 'invoice_no' => 'OPENING', 'items' => $items], $admin->id);
+        }
         Tenant::set(null);
     }
 }

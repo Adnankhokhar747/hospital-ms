@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Hospital;
 use App\Http\Controllers\Controller;
 use App\Models\DoctorPayout;
 use App\Models\LabOrder;
+use App\Models\PharmacyReturn;
+use App\Models\PharmacySale;
+use App\Models\SupplierPayment;
 use App\Models\LedgerEntry;
 use App\Models\Patient;
 use App\Models\Visit;
@@ -56,45 +59,81 @@ class ReportController extends Controller
     {
         [$from, $to] = $this->range($request);
 
-        $entries = LedgerEntry::with('creator:id,name', 'patient:id,mr_no,name')
-            ->whereBetween('entry_date', [$from, $to])
-            ->whereIn('entry_type', ['payment', 'refund'])
-            ->orderBy('entry_date')->orderBy('id')
-            ->get();
+        $entries = $this->collections($from, $to);
+        $sum = fn ($rows) => round((float) $rows->sum('in') - (float) $rows->sum('out'), 2);
 
-        // Cash going out to doctors (Phase 2) so the cash closing matches the drawer.
+        // Money going out: doctor payouts and supplier payments, so the closing matches the drawer.
         $payouts = DoctorPayout::with('doctor:id,name', 'creator:id,name')
-            ->where('type', 'payout')
-            ->whereBetween('payout_date', [$from, $to])
-            ->orderBy('payout_date')->orderBy('id')
-            ->get();
-        $cash = $this->cashFor($from, $to);
-        $paidOut = round((float) $payouts->sum('amount'), 2);
-        $paidOutCash = round((float) $payouts->where('payment_method', 'cash')->sum('amount'), 2);
-        $cashIn = round((float) $entries->filter(fn ($e) => ($e->payment_method ?: 'cash') === 'cash')->sum(fn ($e) => (float) $e->credit - (float) $e->debit), 2);
+            ->where('type', 'payout')->whereBetween('payout_date', [$from, $to])
+            ->orderBy('payout_date')->orderBy('id')->get();
+        $supplierPayments = SupplierPayment::with('supplier:id,name', 'creator:id,name')
+            ->whereBetween('payment_date', [$from, $to])->orderBy('payment_date')->orderBy('id')->get();
 
-        return $cash + [
-            'doctor_payouts' => $paidOut,
-            'doctor_payouts_cash' => $paidOutCash,
-            'cash_in_hand' => round($cashIn - $paidOutCash, 2),
+        $cashCollected = $sum($entries->where('method', 'cash'));
+        $payoutsCash = round((float) $payouts->where('payment_method', 'cash')->sum('amount'), 2);
+        $supplierCash = round((float) $supplierPayments->where('payment_method', 'cash')->sum('amount'), 2);
+
+        return $this->cashFor($from, $to, $entries) + [
+            'doctor_payouts' => round((float) $payouts->sum('amount'), 2),
+            'doctor_payouts_cash' => $payoutsCash,
+            'supplier_payments' => round((float) $supplierPayments->sum('amount'), 2),
+            'supplier_payments_cash' => $supplierCash,
+            'cash_in_hand' => round($cashCollected - $payoutsCash - $supplierCash, 2),
             'payouts' => $payouts,
+            'supplier_payment_rows' => $supplierPayments,
             'from' => $from,
             'to' => $to,
-            'by_method' => $entries->groupBy(fn ($e) => $e->payment_method ?: 'cash')
-                ->map(fn ($g) => round((float) $g->sum('credit') - (float) $g->sum('debit'), 2)),
-            'by_user' => $entries->groupBy(fn ($e) => $e->creator?->name ?? 'Unknown')
-                ->map(fn ($g) => round((float) $g->sum('credit') - (float) $g->sum('debit'), 2)),
-            'by_module' => $entries->groupBy('module')
-                ->map(fn ($g) => round((float) $g->sum('credit') - (float) $g->sum('debit'), 2)),
-            'entries' => $entries,
+            'by_method' => $entries->groupBy('method')->map($sum),
+            'by_user' => $entries->groupBy('user')->map($sum),
+            'by_module' => $entries->groupBy('module')->map($sum),
+            'entries' => $entries->values(),
         ];
     }
 
-    protected function cashFor(string $from, string $to): array
+    /**
+     * Every rupee received or refunded: patient ledger payments/refunds (OPD, lab, pharmacy on account)
+     * + walk-in pharmacy sales and their refunds (no patient ledger for walk-ins).
+     */
+    protected function collections(string $from, string $to)
     {
-        $base = LedgerEntry::whereBetween('entry_date', [$from, $to]);
-        $received = (float) (clone $base)->where('entry_type', 'payment')->sum('credit');
-        $refunded = (float) (clone $base)->where('entry_type', 'refund')->sum('debit');
+        $ledger = LedgerEntry::with('creator:id,name', 'patient:id,mr_no,name')
+            ->whereBetween('entry_date', [$from, $to])
+            ->whereIn('entry_type', ['payment', 'refund'])
+            ->get()
+            ->map(fn ($e) => [
+                'key' => "l{$e->id}", 'date' => $e->entry_date->toDateString(), 'module' => $e->module,
+                'patient' => $e->patient, 'party' => $e->patient?->name, 'description' => $e->description,
+                'method' => $e->payment_method ?: 'cash', 'reference_no' => $e->reference_no,
+                'in' => (float) $e->credit, 'out' => (float) $e->debit, 'user' => $e->creator?->name ?? 'Unknown',
+            ]);
+
+        $walkInSales = PharmacySale::with('creator:id,name')->whereNull('patient_id')
+            ->whereBetween('sale_date', [$from, $to])->where('paid_amount', '>', 0)->get()
+            ->map(fn ($s) => [
+                'key' => "s{$s->id}", 'date' => $s->sale_date->toDateString(), 'module' => 'pharmacy',
+                'patient' => null, 'party' => $s->customer_name ?: 'Walk-in', 'description' => "Medicines {$s->sale_no} (walk-in)",
+                'method' => $s->payment_method, 'reference_no' => $s->reference_no,
+                'in' => (float) $s->paid_amount, 'out' => 0.0, 'user' => $s->creator?->name ?? 'Unknown',
+            ]);
+
+        $walkInReturns = PharmacyReturn::with('creator:id,name', 'sale:id,sale_no,customer_name,patient_id')
+            ->whereBetween('return_date', [$from, $to])->where('refund_amount', '>', 0)
+            ->whereHas('sale', fn ($q) => $q->whereNull('patient_id'))->get()
+            ->map(fn ($r) => [
+                'key' => "r{$r->id}", 'date' => $r->return_date->toDateString(), 'module' => 'pharmacy',
+                'patient' => null, 'party' => $r->sale->customer_name ?: 'Walk-in', 'description' => "Return {$r->return_no} of {$r->sale->sale_no}",
+                'method' => $r->refund_method, 'reference_no' => null,
+                'in' => 0.0, 'out' => (float) $r->refund_amount, 'user' => $r->creator?->name ?? 'Unknown',
+            ]);
+
+        return $ledger->concat($walkInSales)->concat($walkInReturns)->sortBy([['date', 'asc'], ['key', 'asc']])->values();
+    }
+
+    protected function cashFor(string $from, string $to, $entries = null): array
+    {
+        $entries ??= $this->collections($from, $to);
+        $received = (float) $entries->sum('in');
+        $refunded = (float) $entries->sum('out');
 
         return ['received' => round($received, 2), 'refunded' => round($refunded, 2), 'net' => round($received - $refunded, 2)];
     }

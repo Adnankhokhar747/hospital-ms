@@ -14,6 +14,11 @@ type Dash = {
 export default function HospitalDashboard() {
   const { user, hasModule } = useAuth()
   const { data } = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<Dash>('/dashboard').then((r) => r.data), refetchInterval: 30000 })
+  const ph = useQuery({
+    queryKey: ['pharmacy-dashboard'],
+    queryFn: () => api.get<{ sales_count: number; sales: number; profit: number; low_stock: number; expiring_30: number; expired: number }>('/pharmacy/dashboard').then((r) => r.data),
+    enabled: hasModule('pharmacy'), refetchInterval: 60000,
+  })
   const max = Math.max(1, ...(data?.last_7_days.map((d) => d.collection) ?? [1]))
 
   return (
@@ -32,6 +37,13 @@ export default function HospitalDashboard() {
           <>
             <Stat label="Lab orders today" value={data?.today.lab_orders ?? '—'} />
             <Stat label="Lab reports pending" value={<Link to="/app/lab" className="hover:text-brand-700">{data?.today.lab_pending ?? '—'}</Link>} hint="Not yet verified (all days)" />
+          </>
+        )}
+        {ph.data && (
+          <>
+            <Stat label="Medicine sales today" value={`Rs ${money(ph.data.sales)}`} hint={`${ph.data.sales_count} bills · profit Rs ${money(ph.data.profit)}`} />
+            <Stat label="Low stock items" value={<Link to="/app/pharmacy/medicines" className={ph.data.low_stock ? 'text-red-600' : ''}>{ph.data.low_stock}</Link>} hint="At or below reorder level" />
+            <Stat label="Expiring in 30 days" value={<Link to="/app/pharmacy/reports" className={ph.data.expiring_30 ? 'text-amber-600' : ''}>{ph.data.expiring_30}</Link>} hint={`${ph.data.expired} expired batches in stock`} />
           </>
         )}
       </div>

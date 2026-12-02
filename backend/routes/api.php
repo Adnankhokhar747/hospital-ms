@@ -9,6 +9,11 @@ use App\Http\Controllers\Hospital\PatientController;
 use App\Http\Controllers\Hospital\ReportController;
 use App\Http\Controllers\Hospital\UserController;
 use App\Http\Controllers\Hospital\VisitController;
+use App\Http\Controllers\Pharmacy\MedicineController;
+use App\Http\Controllers\Pharmacy\PharmacyReportController;
+use App\Http\Controllers\Pharmacy\PurchaseController;
+use App\Http\Controllers\Pharmacy\SaleController;
+use App\Http\Controllers\Pharmacy\SupplierController;
 use App\Http\Controllers\Platform\HospitalController;
 use Illuminate\Support\Facades\Route;
 
@@ -48,21 +53,24 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::apiResource('users', UserController::class)->except('show');
         });
 
-        Route::middleware('module:opd')->group(function () {
+        // Patients & doctor list are shared by every patient-facing module (lab desk / pharmacy counter too)
+        Route::middleware('module:opd,laboratory,pharmacy')->group(function () {
             Route::get('doctors', [DoctorController::class, 'index']);
             Route::get('doctors/{doctor}', [DoctorController::class, 'show']);
-            Route::middleware('role:hospital_admin')->group(function () {
-                Route::post('doctors', [DoctorController::class, 'store']);
-                Route::put('doctors/{doctor}', [DoctorController::class, 'update']);
-                Route::delete('doctors/{doctor}', [DoctorController::class, 'destroy']);
-            });
-
             Route::get('patients', [PatientController::class, 'index']);
             Route::post('patients', [PatientController::class, 'store']);
             Route::get('patients/{patient}', [PatientController::class, 'show']);
             Route::put('patients/{patient}', [PatientController::class, 'update']);
             Route::get('patients/{patient}/ledger', [PatientController::class, 'ledger']);
             Route::post('patients/{patient}/payments', [PatientController::class, 'payment']);
+        });
+
+        Route::middleware('module:opd')->group(function () {
+            Route::middleware('role:hospital_admin')->group(function () {
+                Route::post('doctors', [DoctorController::class, 'store']);
+                Route::put('doctors/{doctor}', [DoctorController::class, 'update']);
+                Route::delete('doctors/{doctor}', [DoctorController::class, 'destroy']);
+            });
 
             Route::get('visits', [VisitController::class, 'index']);
             Route::get('visits/quote', [VisitController::class, 'quote']);
@@ -106,6 +114,46 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('orders/{order}/collect', [LabOrderController::class, 'collect']);
             Route::put('orders/{order}/items/{item}/results', [LabOrderController::class, 'saveResults']);
             Route::post('orders/{order}/items/{item}/verify', [LabOrderController::class, 'verify']);
+        });
+
+        Route::prefix('pharmacy')->middleware('module:pharmacy')->group(function () {
+            // read: admin, pharmacist, accountant
+            Route::get('dashboard', [PharmacyReportController::class, 'dashboard']);
+            Route::get('medicines', [MedicineController::class, 'index']);
+            Route::get('medicines/{medicine}', [MedicineController::class, 'show']);
+            Route::get('medicines/{medicine}/stock-card', [MedicineController::class, 'stockCard']);
+            Route::get('suppliers', [SupplierController::class, 'index']);
+            Route::get('suppliers/{supplier}/ledger', [SupplierController::class, 'ledger']);
+            Route::get('supplier-payments', [SupplierController::class, 'payments']);
+            Route::post('supplier-payments', [SupplierController::class, 'pay'])->middleware('role:hospital_admin,accountant,pharmacist');
+            Route::get('purchases', [PurchaseController::class, 'index']);
+            Route::get('purchases/{purchase}', [PurchaseController::class, 'show']);
+            Route::get('purchase-returns', [PurchaseController::class, 'returns']);
+            Route::get('sales', [SaleController::class, 'index']);
+            Route::get('sales/{sale}', [SaleController::class, 'show']);
+            Route::get('sale-returns', [SaleController::class, 'returns']);
+            Route::prefix('reports')->group(function () {
+                Route::get('sales', [PharmacyReportController::class, 'sales']);
+                Route::get('stock', [PharmacyReportController::class, 'stock']);
+                Route::get('expiry', [PharmacyReportController::class, 'expiry']);
+                Route::get('purchases', [PharmacyReportController::class, 'purchases']);
+                Route::get('payables', [PharmacyReportController::class, 'payables']);
+            });
+
+            // stock-changing work: admin & pharmacist
+            Route::middleware('role:hospital_admin,pharmacist')->group(function () {
+                Route::get('pos-search', [MedicineController::class, 'posSearch']);
+                Route::post('medicines', [MedicineController::class, 'store']);
+                Route::put('medicines/{medicine}', [MedicineController::class, 'update']);
+                Route::delete('medicines/{medicine}', [MedicineController::class, 'destroy']);
+                Route::post('batches/{batch}/adjust', [MedicineController::class, 'adjust']);
+                Route::post('suppliers', [SupplierController::class, 'store']);
+                Route::put('suppliers/{supplier}', [SupplierController::class, 'update']);
+                Route::post('purchases', [PurchaseController::class, 'store']);
+                Route::post('purchase-returns', [PurchaseController::class, 'storeReturn']);
+                Route::post('sales', [SaleController::class, 'store']);
+                Route::post('sales/{sale}/returns', [SaleController::class, 'storeReturn']);
+            });
         });
 
         Route::prefix('reports')->middleware('module:reports')->group(function () {

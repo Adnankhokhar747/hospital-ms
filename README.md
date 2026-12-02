@@ -31,6 +31,7 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
 | Demo accountant | accounts@demo.test | demo12345 |
 | Demo doctor (Dr. Ahmed) | ahmed@demo.test | demo12345 |
 | Demo lab technician | lab@demo.test | demo12345 |
+| Demo pharmacist | pharmacy@demo.test | demo12345 |
 
 ## How multi-hospital works
 
@@ -63,6 +64,12 @@ Tests: `php artisan test` (backend), `npm run build` (frontend type-check + buil
   admin amendment; due collection, cancel with refund (blocked once verified); patient ledger (module
   laboratory); doctor lab commission (% or fixed per doctor) flows into doctor payouts; lab income report;
   lab stats on dashboard; lab history on patient page.
-- [ ] **Phase 4** – Medical store (medicines, batches/expiry, purchases, suppliers, POS, returns)
+- [x] **Phase 4** – Medical store (module `pharmacy`): medicines with barcode/rack/reorder level, batch-wise
+  stock with expiry, purchases (bonus qty, bill discount, partial payment), suppliers with ledger, payments
+  (reference required for non-cash) and goods returns, POS with barcode search and FEFO (earliest expiry
+  sold first, expired stock never sold), walk-in cash or hospital-patient credit (goes to patient ledger),
+  80mm bill, customer returns (discount-adjusted, settles dues first then cash refund), stock adjustment,
+  stock card, reports (sales & profit, medicine-wise, stock valuation, expiry, purchases, payables);
+  daily cash now includes walk-in medicine sales and cash supplier payments.
 - [ ] **Phase 5** – HRM (employees, attendance, leaves, payroll, salary slips) – counts toward employee limit
 - [ ] **Phase 6** – Expenses, P&L dashboard, PDF reports, MySQL + deployment
