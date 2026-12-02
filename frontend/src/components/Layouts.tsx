@@ -52,12 +52,13 @@ function Shell({ entries, title, subtitle }: { entries: Entry[]; title: string; 
   return (
     <div className="app-shell flex h-dvh overflow-hidden">
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white transition-transform md:static md:translate-x-0 print:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex shrink-0 items-start justify-between border-b border-slate-200 px-5 py-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 font-semibold text-brand-700">
-              <Activity size={20} /> <span className="truncate">{title}</span>
+        <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-600 text-[#fff]"><Activity size={17} /></span>
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-sm font-semibold text-slate-800">{title}</div>
+              {subtitle && <div className="truncate text-[11px] text-slate-500">{subtitle}</div>}
             </div>
-            {subtitle && <div className="mt-0.5 truncate text-xs text-slate-500">{subtitle}</div>}
           </div>
           <button className="rounded p-1 text-slate-500 hover:bg-slate-100 md:hidden" onClick={close} aria-label="Close menu"><X size={18} /></button>
         </div>
@@ -91,25 +92,25 @@ function Shell({ entries, title, subtitle }: { entries: Entry[]; title: string; 
       {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden print:hidden" onClick={close} />}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 print:hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 print:hidden">
           <button className="rounded p-1.5 hover:bg-slate-100 md:hidden" onClick={() => setOpen(true)} aria-label="Menu">
             <Menu size={20} />
           </button>
           <div className="ml-auto flex min-w-0 items-center gap-2 text-sm sm:gap-3">
             <button
-              className="btn-light btn px-2.5"
+              className="btn-light btn h-9 px-2.5"
               onClick={toggle}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <div className="min-w-0 text-right">
-              <div className="truncate font-medium">{user?.name}</div>
-              <div className="text-xs capitalize text-slate-500">{user?.role.replace('_', ' ')}</div>
+            <div className="min-w-0 text-right leading-tight">
+              <div className="truncate text-sm font-medium">{user?.name}</div>
+              <div className="text-[11px] capitalize text-slate-500">{user?.role.replaceAll('_', ' ')}</div>
             </div>
             <button
-              className="btn-light btn"
+              className="btn-light btn h-9"
               onClick={async () => {
                 await logout()
                 navigate('/login')
